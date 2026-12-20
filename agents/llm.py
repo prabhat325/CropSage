@@ -13,7 +13,7 @@ def get_llm(provider: str = "gemini", temperature: float | None = None):
 
     if provider == "gemini":
         kwargs = {
-            "model": os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"),
+            "model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             "api_key": os.getenv("GOOGLE_API_KEY"),
         }
         if temperature is not None:
@@ -39,7 +39,7 @@ def get_llm(provider: str = "gemini", temperature: float | None = None):
 
 def get_llm_with_fallback(
     primary: str = "gemini",
-    fallback: str = "mistral",
+    fallback: str = "groq",
     temperature: float | None = None,
 ):
     """Return primary LLM with an automatic fallback provider."""
