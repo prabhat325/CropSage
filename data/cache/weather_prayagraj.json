@@ -1,8 +1,8 @@
 {
   "location": "Prayagraj, Uttar Pradesh",
-  "current_temp_c": 14.2,
+  "current_temp_c": 14.0,
   "current_humidity_pct": 85,
-  "current_wind_kmh": 5.2,
+  "current_wind_kmh": 4.0,
   "forecast": [
     {
       "date": "2026-12-20",
@@ -23,6 +23,6 @@
       "spraying_advice": "Suitable for spraying (prefer early morning or late afternoon)."
     }
   ],
-  "fetched_at": "2026-12-20T15:12:40.687389+00:00",
+  "fetched_at": "2026-12-20T16:12:13.143158+00:00",
   "from_cache": false
 }
