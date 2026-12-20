@@ -1,4 +1,4 @@
-# Python
+﻿# Python
 __pycache__/
 *.py[cod]
 venv/
@@ -17,6 +17,9 @@ env/
 
 # Local test tools (fake data, test login) - never push
 /backend/stub_server.py
+
+# Backups made by helper scripts
+*.bak
 
 # Logs
 *.log
