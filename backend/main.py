@@ -6,6 +6,7 @@ from backend.config import settings
 from backend.database.init_db import init_db
 from backend.routes.auth import router as auth_router
 from backend.routes.profile import router as profile_router
+from backend.routes.detection import router as detection_router
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -37,6 +38,7 @@ def startup_event():
 
 app.include_router(auth_router)
 app.include_router(profile_router)
+app.include_router(detection_router)
 
 @app.get("/")
 def home():
