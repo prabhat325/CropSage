@@ -1,6 +1,9 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from backend.routes.chat import router as chat_router
+from backend.routes.dashboard import router as dashboard_router
+from backend.routes.voice import router as voice_router
 
 from backend.config import settings
 from backend.database.init_db import init_db
@@ -39,6 +42,9 @@ def startup_event():
 app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(detection_router)
+app.include_router(chat_router)
+app.include_router(dashboard_router)
+app.include_router(voice_router)
 
 @app.get("/")
 def home():

@@ -1,4 +1,6 @@
 
+from datetime import datetime
+
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
 
@@ -59,5 +61,31 @@ class FarmerProfileResponse(BaseModel):
     village: str | None = None
     preferred_language: str | None = None
     farm_size: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+# Chat request
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    language: str = Field(default="hi", max_length=10)
+
+
+# Chat response
+class ChatResponse(BaseModel):
+    id: int
+    question: str
+    answer: str | None = None
+    language: str
+    status: str
+    message: str
+
+
+# Conversation history item
+class ConversationHistoryItem(BaseModel):
+    id: int
+    question: str
+    answer: str | None = None
+    language: str
+    created_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
