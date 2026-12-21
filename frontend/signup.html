@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account - CropSage</title>
+  <link rel="icon" type="image/svg+xml" href="static/logo.svg">
+  <link rel="stylesheet" href="static/style.css">
+  <link rel="stylesheet" href="static/theme-premium.css">
+  <link rel="stylesheet" href="static/auth-forms.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <main class="login">
+    <section class="login-hero">
+      <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="#2d4a1f" d="M16 26C9 25 6 19 7 11c6 0 9 4 9 11z"/><path fill="#8cc63f" d="M16 26c7-1 10-7 9-15-6 0-9 4-9 11z"/></svg></span>CropSage</div>
+      <h1>Grow<br>smarter.<br>Lose less.</h1>
+      <p>Create a free account to keep your leaf checks, treatment advice and market prices in one private place.</p>
+    </section>
+    <section class="login-panel">
+      <h2>Create account</h2>
+      <p>It takes a minute. You can also continue with Google.</p>
+      <form id="signup-form" class="auth-form" novalidate>
+        <label class="auth-field"><span>Name</span><input type="text" id="signup-name" autocomplete="name" placeholder="Your name"></label>
+        <label class="auth-field"><span>Email</span><input type="email" id="signup-email" autocomplete="email" placeholder="you@example.com"></label>
+        <label class="auth-field"><span>Password</span><input type="password" id="signup-password" autocomplete="new-password" placeholder="At least 8 characters"></label>
+        <label class="auth-field"><span>Confirm password</span><input type="password" id="signup-confirm" autocomplete="new-password" placeholder="Type it again"></label>
+        <div id="signup-error" class="auth-error" role="alert"></div>
+        <button type="submit" class="auth-btn" id="signup-submit">Create account</button>
+      </form>
+      <div class="auth-divider"><span>or</span></div>
+      <div id="g-signin"></div>
+      <div id="login-error" class="auth-error" role="alert"></div>
+      <p class="auth-switch">Already have an account? <a href="login.html">Sign in</a></p>
+    </section>
+  </main>
+  <script src="static/auth.js"></script>
+  <script src="static/auth-forms.js"></script>
+</body>
+</html>

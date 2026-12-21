@@ -9,8 +9,12 @@ Usage:
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
+import re
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from typing import Iterator, Optional
@@ -27,6 +31,7 @@ CREATE TABLE IF NOT EXISTS users (
     email              TEXT NOT NULL,
     name               TEXT NOT NULL,
     picture            TEXT,
+    password_hash      TEXT,                          -- NULL for Google-only accounts
     preferred_language TEXT NOT NULL DEFAULT 'en' CHECK (preferred_language IN ('en', 'hi')),
     created_at         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
@@ -75,10 +80,44 @@ def get_connection() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Upgrade databases created before email/password login existed."""
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
+    if "password_hash" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+
+
 def init_db() -> None:
     """Create all tables and indexes if they do not exist (safe to call repeatedly)."""
     with get_connection() as conn:
         conn.executescript(SCHEMA)
+        _migrate(conn)
+
+
+# ------------------------------------------------------------- passwords
+PBKDF2_ITERATIONS = 240_000
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def hash_password(password: str) -> str:
+    """Salted PBKDF2-SHA256. Only this hash is stored, never the password."""
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ITERATIONS)
+    return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt.hex()}${digest.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    try:
+        algo, iters, salt_hex, hash_hex = stored.split("$")
+        if algo != "pbkdf2_sha256":
+            return False
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), int(iters))
+        return hmac.compare_digest(digest.hex(), hash_hex)
+    except Exception:
+        return False
+
+
+_DUMMY_HASH = hash_password("not-a-real-password")   # makes unknown-email logins take the same time
 
 
 # ----------------------------------------------------------------- users
@@ -98,6 +137,48 @@ def get_or_create_user(google_sub: str, email: str, name: str,
                          (email, name, picture, row["id"]))
             row = conn.execute("SELECT * FROM users WHERE id = ?", (row["id"],)).fetchone()
         return User.from_row(row)
+
+
+def get_user_by_email(email: str) -> Optional[User]:
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM users WHERE lower(email) = ?", ((email or "").strip().lower(),)).fetchone()
+        return User.from_row(row) if row else None
+
+
+def create_local_user(name: str, email: str, password: str) -> User:
+    """Manual sign-up. Raises ValueError with a message that is safe to show the user."""
+    name = (name or "").strip()
+    email = (email or "").strip().lower()
+    password = password or ""
+    if not name:
+        raise ValueError("Please enter your name.")
+    if len(name) > 80:
+        raise ValueError("Name is too long.")
+    if not EMAIL_RE.match(email):
+        raise ValueError("Please enter a valid email address.")
+    if len(password) < 8:
+        raise ValueError("Password must be at least 8 characters.")
+    if len(password) > 128:
+        raise ValueError("Password is too long.")
+    with get_connection() as conn:
+        if conn.execute("SELECT 1 FROM users WHERE lower(email) = ?", (email,)).fetchone():
+            raise ValueError("An account with this email already exists. Please sign in.")
+        cur = conn.execute(
+            "INSERT INTO users (google_sub, email, name, password_hash) VALUES (?, ?, ?, ?)",
+            ("local:" + email, email, name, hash_password(password)),
+        )
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return User.from_row(row)
+
+
+def authenticate_local(email: str, password: str) -> Optional[User]:
+    """Manual login. Returns the User, or None for a wrong email/password (same result for both)."""
+    email = (email or "").strip().lower()
+    with get_connection() as conn:
+        row = conn.execute("SELECT * FROM users WHERE lower(email) = ? AND password_hash IS NOT NULL",
+                           (email,)).fetchone()
+    ok = verify_password(password or "", row["password_hash"] if row else _DUMMY_HASH)
+    return User.from_row(row) if (row and ok) else None
 
 
 def get_user(user_id: int) -> Optional[User]:
@@ -188,3 +269,6 @@ if __name__ == "__main__":  # quick self-test:  python db.py
                        sources=[{"title": "ICAR advisory", "url": "https://example.org"}],
                        detection_id=d.id)
     print(get_history(u.id))
+    lu = create_local_user("Asha", "asha@example.com", "correct-horse")
+    print("login ok:", bool(authenticate_local("ASHA@example.com", "correct-horse")),
+          "| wrong pw rejected:", authenticate_local("asha@example.com", "nope") is None)
