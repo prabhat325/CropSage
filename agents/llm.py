@@ -46,3 +46,15 @@ def get_llm_with_fallback(
     primary_llm = get_llm(primary, temperature=temperature)
     fallback_llm = get_llm(fallback, temperature=temperature)
     return primary_llm.with_fallbacks([fallback_llm])
+
+def extract_text(content) -> str:
+    """Normalize LangChain AIMessage.content (str or list of blocks) into plain text."""
+    if isinstance(content, str):
+        return content.strip()
+    if isinstance(content, list):
+        parts = [
+            block.get("text", "") if isinstance(block, dict) else str(block)
+            for block in content
+        ]
+        return "\n".join(p for p in parts if p).strip()
+    return str(content).strip()
