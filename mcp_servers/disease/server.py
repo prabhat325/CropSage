@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.mcpserver import MCPServer
+except ImportError:  # mcp < 2.0 fallback
+    from mcp.server.fastmcp import FastMCP as MCPServer
+
 from mcp_servers.disease.predict import predict_disease
 
-mcp = FastMCP("cropsage-disease")
+mcp = MCPServer("cropsage-disease")
 
 
 @mcp.tool()
