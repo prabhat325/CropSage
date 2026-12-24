@@ -7,7 +7,12 @@ import unittest
 from pathlib import Path
 from PIL import Image
 
-from mcp_servers.disease.predict import DEFAULT_ONNX_MODEL, _parse_class_label, predict_disease
+from mcp_servers.disease.predict import (
+    DEFAULT_ONNX_MODEL,
+    _parse_class_label,
+    _preprocess_numpy,
+    predict_disease,
+)
 from mcp_servers.disease.server import detect_disease
 from ml.predict import predict_disease as ml_predict_disease
 
@@ -65,6 +70,22 @@ class TestDiseaseMCP(unittest.TestCase):
                 self.assertIn(key, data)
             self.assertFalse(data["is_mock"])
             self.assertIsInstance(data["low_confidence"], bool)
+
+    @unittest.skipUnless(DEFAULT_ONNX_MODEL.is_file(), "ONNX model not present locally")
+    def test_tta_batch_and_single_view(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            img_path = Path(tmp) / "leaf_tta.jpg"
+            Image.new("RGB", (300, 240), color=(45, 130, 50)).save(img_path)
+
+            single_arr = _preprocess_numpy(img_path, 224, tta=False)
+            tta_arr = _preprocess_numpy(img_path, 224, tta=True)
+            self.assertEqual(single_arr.shape, (1, 3, 224, 224))
+            self.assertEqual(tta_arr.shape, (4, 3, 224, 224))
+
+            res_tta = predict_disease(str(img_path), tta=True)
+            res_single = predict_disease(str(img_path), tta=False)
+            self.assertTrue(res_tta["ok"])
+            self.assertTrue(res_single["ok"])
 
 
 if __name__ == "__main__":
