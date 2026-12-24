@@ -51,35 +51,50 @@ def _parse_class_label(raw_label: str) -> tuple[str, str]:
     return "Unknown", cleaned
 
 
-def _preprocess_numpy(img_file: Path, img_size: int) -> np.ndarray:
-    """Resize, center-crop, and normalize an image into a (1, 3, H, W) float32 array."""
-    resize_size = int(img_size * 1.14)
+def _to_chw_float(rgb: Image.Image) -> np.ndarray:
+    arr = np.asarray(rgb, dtype=np.float32) / 255.0
+    arr = (arr - _IMAGENET_MEAN) / _IMAGENET_STD
+    return np.transpose(arr, (2, 0, 1))
+
+
+def _center_crop_resize(rgb: Image.Image, target_size: int, scale: float) -> Image.Image:
+    resize_size = int(target_size * scale)
+    w, h = rgb.size
+    if w < h:
+        new_w, new_h = resize_size, int(h * resize_size / w)
+    else:
+        new_w, new_h = int(w * resize_size / h), resize_size
+    resized = rgb.resize((new_w, new_h), Image.Resampling.BILINEAR)
+    left = (new_w - target_size) // 2
+    top = (new_h - target_size) // 2
+    return resized.crop((left, top, left + target_size, top + target_size))
+
+
+def _preprocess_numpy(img_file: Path, img_size: int, tta: bool = False) -> np.ndarray:
+    """Return a (1, 3, H, W) array or a (4, 3, H, W) TTA batch (center + zoom + flips)."""
     with Image.open(img_file) as img:
         rgb = img.convert("RGB")
-        w, h = rgb.size
-        if w < h:
-            new_w, new_h = resize_size, int(h * resize_size / w)
-        else:
-            new_w, new_h = int(w * resize_size / h), resize_size
-        rgb = rgb.resize((new_w, new_h), Image.Resampling.BILINEAR)
+        base_crop = _center_crop_resize(rgb, img_size, scale=1.14)
+        if not tta:
+            return np.expand_dims(_to_chw_float(base_crop), axis=0)
 
-        left = (new_w - img_size) // 2
-        top = (new_h - img_size) // 2
-        rgb = rgb.crop((left, top, left + img_size, top + img_size))
-
-        arr = np.asarray(rgb, dtype=np.float32) / 255.0
-        arr = (arr - _IMAGENET_MEAN) / _IMAGENET_STD
-        arr = np.transpose(arr, (2, 0, 1))
-        return np.expand_dims(arr, axis=0)
+        zoom_crop = _center_crop_resize(rgb, img_size, scale=1.35)
+        views = [
+            _to_chw_float(base_crop),
+            _to_chw_float(base_crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)),
+            _to_chw_float(zoom_crop),
+            _to_chw_float(zoom_crop.transpose(Image.Transpose.FLIP_LEFT_RIGHT)),
+        ]
+        return np.stack(views, axis=0)
 
 
 def _softmax(logits: np.ndarray) -> np.ndarray:
-    shifted = logits - np.max(logits)
+    shifted = logits - np.max(logits, axis=-1, keepdims=True)
     exp = np.exp(shifted)
-    return exp / np.sum(exp)
+    return exp / np.sum(exp, axis=-1, keepdims=True)
 
 
-def _predict_onnx(img_file: Path, onnx_path: Path, meta_path: Path) -> tuple[np.ndarray, list[str]]:
+def _predict_onnx(img_file: Path, onnx_path: Path, meta_path: Path, tta: bool = True) -> tuple[np.ndarray, list[str]]:
     import onnxruntime as ort
 
     key = str(onnx_path.resolve())
@@ -89,10 +104,11 @@ def _predict_onnx(img_file: Path, onnx_path: Path, meta_path: Path) -> tuple[np.
         _ONNX_CACHE[key] = (session, meta["class_names"], int(meta.get("img_size", 224)))
 
     session, class_names, img_size = _ONNX_CACHE[key]
-    input_arr = _preprocess_numpy(img_file, img_size)
+    input_arr = _preprocess_numpy(img_file, img_size, tta=tta)
     input_name = session.get_inputs()[0].name
-    logits = session.run(None, {input_name: input_arr})[0][0]
-    return _softmax(logits), class_names
+    logits = session.run(None, {input_name: input_arr})[0]
+    probs = _softmax(logits).mean(axis=0)
+    return probs, class_names
 
 
 def _predict_pytorch(img_file: Path, checkpoint_path: Path) -> tuple[np.ndarray, list[str]]:
@@ -119,6 +135,7 @@ def predict_disease(
     image_path: str,
     top_k: int = 3,
     confidence_threshold: float = 0.70,
+    tta: bool = True,
     checkpoint_path: Path = DEFAULT_PT_CHECKPOINT,
     onnx_path: Path = DEFAULT_ONNX_MODEL,
     meta_path: Path = DEFAULT_ONNX_META,
@@ -137,7 +154,7 @@ def predict_disease(
 
     try:
         if onnx_path.is_file() and meta_path.is_file():
-            probs, class_names = _predict_onnx(img_file, onnx_path, meta_path)
+            probs, class_names = _predict_onnx(img_file, onnx_path, meta_path, tta=tta)
         elif checkpoint_path.is_file():
             probs, class_names = _predict_pytorch(img_file, checkpoint_path)
         else:
