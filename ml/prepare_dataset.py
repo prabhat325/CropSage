@@ -78,11 +78,13 @@ def split_dataset(
 
         summary[class_name] = {}
         for split_name, split_files in splits.items():
+            summary[class_name][split_name] = len(split_files)
+            if not split_files:
+                continue
             dest_dir = output_dir / split_name / class_name
             dest_dir.mkdir(parents=True, exist_ok=True)
             for src_file in split_files:
                 shutil.copy2(src_file, dest_dir / src_file.name)
-            summary[class_name][split_name] = len(split_files)
 
     return summary
 

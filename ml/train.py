@@ -5,9 +5,10 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import sys
+from collections import Counter
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader, Subset, random_split
+from torch.utils.data import DataLoader, Subset, WeightedRandomSampler, random_split
 from torchvision.datasets import ImageFolder
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +29,7 @@ def create_dataloaders(
     batch_size: int,
     val_split: float,
     num_workers: int,
+    weighted_sampling: bool = False,
 ) -> tuple[DataLoader, DataLoader, list[str]]:
     """Build train and validation dataloaders from train/val subdirs or a single ImageFolder."""
     train_dir = data_dir / "train"
@@ -37,6 +39,7 @@ def create_dataloaders(
         train_ds = ImageFolder(train_dir, transform=get_transforms(img_size, is_train=True))
         val_ds = ImageFolder(val_dir, transform=get_transforms(img_size, is_train=False))
         class_names = train_ds.classes
+        train_targets = train_ds.targets
     else:
         base_ds = ImageFolder(data_dir)
         class_names = base_ds.classes
@@ -46,8 +49,16 @@ def create_dataloaders(
         train_idx, val_idx = random_split(range(len(base_ds)), [train_len, val_len], generator=generator)
         train_ds = Subset(ImageFolder(data_dir, transform=get_transforms(img_size, is_train=True)), train_idx.indices)
         val_ds = Subset(ImageFolder(data_dir, transform=get_transforms(img_size, is_train=False)), val_idx.indices)
+        train_targets = [base_ds.targets[i] for i in train_idx.indices]
 
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers)
+    if weighted_sampling:
+        counts = Counter(train_targets)
+        sample_weights = [1.0 / counts[t] for t in train_targets]
+        sampler = WeightedRandomSampler(sample_weights, num_samples=len(sample_weights), replacement=True)
+        train_loader = DataLoader(train_ds, batch_size=batch_size, sampler=sampler, num_workers=num_workers)
+    else:
+        train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers)
+
     val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers)
     return train_loader, val_loader, class_names
 
@@ -83,6 +94,7 @@ def main() -> None:
     parser.add_argument("--img-size", type=int, default=DEFAULT_IMG_SIZE)
     parser.add_argument("--num-workers", type=int, default=2)
     parser.add_argument("--resume", type=Path, default=None, help="Optional checkpoint path to fine-tune from (e.g. PlantVillage -> FieldPlant).")
+    parser.add_argument("--weighted-sampling", action="store_true", help="Balance rare classes with inverse-frequency WeightedRandomSampler.")
     parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "ml" / "models" / "best_model.pt")
     args = parser.parse_args()
 
@@ -90,7 +102,7 @@ def main() -> None:
     print(f"Using device: {device}")
 
     train_loader, val_loader, class_names = create_dataloaders(
-        args.data_dir, args.img_size, args.batch_size, args.val_split, args.num_workers
+        args.data_dir, args.img_size, args.batch_size, args.val_split, args.num_workers, args.weighted_sampling
     )
     print(f"Found {len(class_names)} classes.")
 
