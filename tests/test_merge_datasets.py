@@ -34,6 +34,23 @@ class TestMergeDatasets(unittest.TestCase):
             merged_files = list((out_dir / "Tomato___Early_blight").iterdir())
             self.assertEqual(len(merged_files), 3)
 
+    def test_merge_source_weights_oversample_field_images(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pv_dir = root / "pv" / "Tomato___Early_blight"
+            pd_dir = root / "pd" / "Tomato Early blight leaf"
+            pv_dir.mkdir(parents=True)
+            pd_dir.mkdir(parents=True)
+
+            (pv_dir / "img1.jpg").write_bytes(b"pv1")
+            (pd_dir / "img1.jpg").write_bytes(b"pd1")
+
+            out_dir = root / "unified_weighted"
+            counts = merge_datasets([root / "pv", root / "pd"], out_dir, source_weights=[1, 4])
+
+            self.assertEqual(counts, {"Tomato___Early_blight": 5})
+            self.assertEqual(len(list((out_dir / "Tomato___Early_blight").iterdir())), 5)
+
 
 if __name__ == "__main__":
     unittest.main()
