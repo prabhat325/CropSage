@@ -35,6 +35,8 @@ DEFAULT_LABEL_MAP: dict[str, str] = {
     "Tomato leaf mosaic virus": "Tomato___Tomato_mosaic_virus",
     "Tomato leaf yellow virus": "Tomato___Tomato_Yellow_Leaf_Curl_Virus",
     "Tomato mold leaf": "Tomato___Leaf_Mold",
+    "Tomato two spotted spider mites leaf": "Tomato___Spider_mites Two-spotted_spider_mite",
+    "Tomato_two_spotted_spider_mites_leaf": "Tomato___Spider_mites Two-spotted_spider_mite",
     "grape leaf": "Grape___healthy",
     "grape leaf black rot": "Grape___Black_rot",
 }
