@@ -7,12 +7,17 @@ import unittest
 from pathlib import Path
 from PIL import Image
 
-from mcp_servers.disease.predict import DEFAULT_ONNX_MODEL, predict_disease
+from mcp_servers.disease.predict import DEFAULT_ONNX_MODEL, _parse_class_label, predict_disease
 from mcp_servers.disease.server import detect_disease
 from ml.predict import predict_disease as ml_predict_disease
 
 
 class TestDiseaseMCP(unittest.TestCase):
+    def test_label_parsing_plantvillage_and_plantdoc(self) -> None:
+        self.assertEqual(_parse_class_label("Tomato___Early_blight"), ("Tomato", "Early blight"))
+        self.assertEqual(_parse_class_label("Tomato Early blight leaf"), ("Tomato", "Early blight leaf"))
+        self.assertEqual(_parse_class_label("Potato leaf late blight"), ("Potato", "late blight"))
+        self.assertEqual(_parse_class_label("Apple leaf"), ("Apple", "healthy"))
     def test_missing_image_returns_error(self) -> None:
         res = detect_disease("non_existent_leaf_12345.jpg")
         self.assertFalse(res["ok"])
