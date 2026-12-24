@@ -25,9 +25,9 @@ _PT_CACHE: dict[str, tuple[object, list[str], int, object]] = {}
 
 
 _KNOWN_CROPS = (
-    "Apple", "Bell_pepper", "Blueberry", "Cherry", "Corn", "Grape",
-    "Orange", "Peach", "Pepper", "Potato", "Raspberry", "Soyabean",
-    "Soybean", "Squash", "Strawberry", "Tomato",
+    "Apple", "Bell_pepper", "Blueberry", "Cherry", "Corn", "Cotton", "Grape",
+    "Orange", "Paddy", "Peach", "Pepper", "Potato", "Raspberry", "Rice",
+    "Soyabean", "Soybean", "Squash", "Strawberry", "Sugarcane", "Tomato", "Wheat",
 )
 
 
