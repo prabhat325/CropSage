@@ -1,38 +1,108 @@
-"""Disease inference helper for CropSage."""
+"""Disease inference helper for CropSage (supports ONNX Runtime and PyTorch)."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import sys
+import numpy as np
 from PIL import Image
-import torch
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from ml.model_utils import get_transforms, load_checkpoint, parse_class_label
-
-DEFAULT_CHECKPOINT = PROJECT_ROOT / "ml" / "models" / "best_model.pt"
+DEFAULT_ONNX_MODEL = PROJECT_ROOT / "ml" / "models" / "best_model.onnx"
+DEFAULT_ONNX_META = PROJECT_ROOT / "ml" / "models" / "model_meta.json"
+DEFAULT_PT_CHECKPOINT = PROJECT_ROOT / "ml" / "models" / "best_model.pt"
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
-_MODEL_CACHE: dict[str, tuple[torch.nn.Module, list[str], int, torch.device]] = {}
+_IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+_IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
+_ONNX_CACHE: dict[str, tuple[object, list[str], int]] = {}
+_PT_CACHE: dict[str, tuple[object, list[str], int, object]] = {}
 
 
-def _get_loaded_model(checkpoint_path: Path) -> tuple[torch.nn.Module, list[str], int, torch.device]:
+def _parse_class_label(raw_label: str) -> tuple[str, str]:
+    if "___" in raw_label:
+        crop, disease = raw_label.split("___", 1)
+    else:
+        crop, disease = "Unknown", raw_label
+    return crop.replace("_", " ").strip(), disease.replace("_", " ").strip()
+
+
+def _preprocess_numpy(img_file: Path, img_size: int) -> np.ndarray:
+    """Resize, center-crop, and normalize an image into a (1, 3, H, W) float32 array."""
+    resize_size = int(img_size * 1.14)
+    with Image.open(img_file) as img:
+        rgb = img.convert("RGB")
+        w, h = rgb.size
+        if w < h:
+            new_w, new_h = resize_size, int(h * resize_size / w)
+        else:
+            new_w, new_h = int(w * resize_size / h), resize_size
+        rgb = rgb.resize((new_w, new_h), Image.Resampling.BILINEAR)
+
+        left = (new_w - img_size) // 2
+        top = (new_h - img_size) // 2
+        rgb = rgb.crop((left, top, left + img_size, top + img_size))
+
+        arr = np.asarray(rgb, dtype=np.float32) / 255.0
+        arr = (arr - _IMAGENET_MEAN) / _IMAGENET_STD
+        arr = np.transpose(arr, (2, 0, 1))
+        return np.expand_dims(arr, axis=0)
+
+
+def _softmax(logits: np.ndarray) -> np.ndarray:
+    shifted = logits - np.max(logits)
+    exp = np.exp(shifted)
+    return exp / np.sum(exp)
+
+
+def _predict_onnx(img_file: Path, onnx_path: Path, meta_path: Path) -> tuple[np.ndarray, list[str]]:
+    import onnxruntime as ort
+
+    key = str(onnx_path.resolve())
+    if key not in _ONNX_CACHE:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        session = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+        _ONNX_CACHE[key] = (session, meta["class_names"], int(meta.get("img_size", 224)))
+
+    session, class_names, img_size = _ONNX_CACHE[key]
+    input_arr = _preprocess_numpy(img_file, img_size)
+    input_name = session.get_inputs()[0].name
+    logits = session.run(None, {input_name: input_arr})[0][0]
+    return _softmax(logits), class_names
+
+
+def _predict_pytorch(img_file: Path, checkpoint_path: Path) -> tuple[np.ndarray, list[str]]:
+    import torch
+    from ml.model_utils import get_transforms, load_checkpoint
+
     key = str(checkpoint_path.resolve())
-    if key not in _MODEL_CACHE:
+    if key not in _PT_CACHE:
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         model, class_names, img_size = load_checkpoint(checkpoint_path, device)
-        _MODEL_CACHE[key] = (model, class_names, img_size, device)
-    return _MODEL_CACHE[key]
+        _PT_CACHE[key] = (model, class_names, img_size, device)
+
+    model, class_names, img_size, device = _PT_CACHE[key]
+    transform = get_transforms(img_size=img_size, is_train=False)
+    with Image.open(img_file) as img:
+        tensor = transform(img.convert("RGB")).unsqueeze(0).to(device)
+
+    with torch.no_grad():
+        probs = torch.softmax(model(tensor), dim=1).squeeze(0).cpu().numpy()
+    return probs, class_names
 
 
 def predict_disease(
     image_path: str,
     top_k: int = 3,
     confidence_threshold: float = 0.70,
-    checkpoint_path: Path = DEFAULT_CHECKPOINT,
+    checkpoint_path: Path = DEFAULT_PT_CHECKPOINT,
+    onnx_path: Path = DEFAULT_ONNX_MODEL,
+    meta_path: Path = DEFAULT_ONNX_META,
 ) -> dict:
     """Run disease classification on a leaf image and return the standard MCP response."""
     img_file = Path(image_path)
@@ -46,33 +116,32 @@ def predict_disease(
             "error": f"Unsupported image format '{img_file.suffix}'. Use JPG or PNG.",
         }
 
-    if not checkpoint_path.is_file():
-        return {
-            "ok": False,
-            "data": None,
-            "error": f"Model checkpoint not found at {checkpoint_path}. Run ml/train.py first.",
-        }
-
     try:
-        model, class_names, img_size, device = _get_loaded_model(checkpoint_path)
-        transform = get_transforms(img_size=img_size, is_train=False)
-        with Image.open(img_file) as img:
-            tensor = transform(img.convert("RGB")).unsqueeze(0).to(device)
-
-        with torch.no_grad():
-            probs = torch.softmax(model(tensor), dim=1).squeeze(0)
+        if onnx_path.is_file() and meta_path.is_file():
+            probs, class_names = _predict_onnx(img_file, onnx_path, meta_path)
+        elif checkpoint_path.is_file():
+            probs, class_names = _predict_pytorch(img_file, checkpoint_path)
+        else:
+            return {
+                "ok": False,
+                "data": None,
+                "error": (
+                    f"No trained model found at {onnx_path} or {checkpoint_path}. "
+                    "Train in Colab and place best_model.onnx + model_meta.json in ml/models/."
+                ),
+            }
 
         k = min(top_k, len(class_names))
-        top_probs, top_indices = torch.topk(probs, k=k)
+        top_indices = np.argsort(probs)[::-1][:k]
 
         predictions = []
-        for score, idx in zip(top_probs.cpu().tolist(), top_indices.cpu().tolist()):
-            crop, disease = parse_class_label(class_names[idx])
+        for idx in top_indices:
+            crop, disease = _parse_class_label(class_names[int(idx)])
             predictions.append({
-                "label": class_names[idx],
+                "label": class_names[int(idx)],
                 "crop": crop,
                 "disease": disease,
-                "confidence": round(score, 4),
+                "confidence": round(float(probs[int(idx)]), 4),
             })
 
         top_conf = predictions[0]["confidence"] if predictions else 0.0
