@@ -31,6 +31,7 @@ def export_to_onnx(checkpoint_path: Path, onnx_path: Path, meta_path: Path) -> N
         output_names=["logits"],
         dynamic_axes={"image": {0: "batch_size"}, "logits": {0: "batch_size"}},
         opset_version=17,
+        dynamo=False,
     )
 
     meta_path.write_text(
