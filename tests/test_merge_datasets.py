@@ -14,6 +14,10 @@ class TestMergeDatasets(unittest.TestCase):
         self.assertEqual(resolve_canonical_label("Tomato Early blight leaf"), "Tomato___Early_blight")
         self.assertEqual(resolve_canonical_label("Potato leaf late blight"), "Potato___Late_blight")
         self.assertEqual(resolve_canonical_label("Tomato___Early_blight"), "Tomato___Early_blight")
+        self.assertEqual(resolve_canonical_label("Wheat Brown rust"), "Wheat___Brown_rust")
+        self.assertEqual(resolve_canonical_label("Rice Blast"), "Rice___Blast")
+        self.assertEqual(resolve_canonical_label("Cotton Curl virus"), "Cotton___Curl_virus")
+        self.assertEqual(resolve_canonical_label("Sugarcane RedRot"), "Sugarcane___Red_rot")
 
     def test_merge_combines_plantvillage_and_plantdoc(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
