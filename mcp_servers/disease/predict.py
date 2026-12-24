@@ -24,12 +24,31 @@ _ONNX_CACHE: dict[str, tuple[object, list[str], int]] = {}
 _PT_CACHE: dict[str, tuple[object, list[str], int, object]] = {}
 
 
+_KNOWN_CROPS = (
+    "Apple", "Bell_pepper", "Blueberry", "Cherry", "Corn", "Grape",
+    "Orange", "Peach", "Pepper", "Potato", "Raspberry", "Soyabean",
+    "Soybean", "Squash", "Strawberry", "Tomato",
+)
+
+
 def _parse_class_label(raw_label: str) -> tuple[str, str]:
     if "___" in raw_label:
         crop, disease = raw_label.split("___", 1)
-    else:
-        crop, disease = "Unknown", raw_label
-    return crop.replace("_", " ").strip(), disease.replace("_", " ").strip()
+        return crop.replace("_", " ").strip(), disease.replace("_", " ").strip()
+
+    cleaned = raw_label.replace("_", " ").strip()
+    lower = cleaned.lower()
+    for crop in _KNOWN_CROPS:
+        crop_clean = crop.replace("_", " ").lower()
+        if lower.startswith(crop_clean + " "):
+            remainder = cleaned[len(crop_clean):].strip()
+            if remainder.lower().startswith("leaf "):
+                remainder = remainder[5:].strip()
+            if remainder.lower() == "leaf":
+                remainder = "healthy"
+            return crop.replace("_", " "), remainder or "healthy"
+
+    return "Unknown", cleaned
 
 
 def _preprocess_numpy(img_file: Path, img_size: int) -> np.ndarray:
