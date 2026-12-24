@@ -39,6 +39,23 @@ DEFAULT_LABEL_MAP: dict[str, str] = {
     "Tomato_two_spotted_spider_mites_leaf": "Tomato___Spider_mites Two-spotted_spider_mite",
     "grape leaf": "Grape___healthy",
     "grape leaf black rot": "Grape___Black_rot",
+    # Indian staple crops (Wheat, Rice, Cotton, Sugarcane)
+    "Wheat Brown rust": "Wheat___Brown_rust",
+    "Wheat Yellow rust": "Wheat___Yellow_rust",
+    "Wheat Loose Smut": "Wheat___Loose_smut",
+    "Wheat Healthy": "Wheat___healthy",
+    "Rice Bacterialblight": "Rice___Bacterial_blight",
+    "Rice Blast": "Rice___Blast",
+    "Rice Brownspot": "Rice___Brown_spot",
+    "Rice Tungro": "Rice___Tungro",
+    "Rice Healthy": "Rice___healthy",
+    "Cotton Bacterial blight": "Cotton___Bacterial_blight",
+    "Cotton Curl virus": "Cotton___Curl_virus",
+    "Cotton Fussarium wilt": "Cotton___Fusarium_wilt",
+    "Cotton Healthy": "Cotton___healthy",
+    "Sugarcane RedRot": "Sugarcane___Red_rot",
+    "Sugarcane Rust": "Sugarcane___Rust",
+    "Sugarcane Healthy": "Sugarcane___healthy",
 }
 
 
