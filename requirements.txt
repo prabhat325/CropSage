@@ -10,3 +10,9 @@ sentence-transformers
 httpx
 python-dotenv
 pydantic
+torch>=2.2.0
+torchvision>=0.17.0
+pillow>=10.0.0
+numpy>=1.26.0
+onnxruntime>=1.17.0
+mcp>=1.0.0
