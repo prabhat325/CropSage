@@ -20,3 +20,21 @@ data/audio/
 # Python testing
 .pytest_cache/
 .coverage
+# Environment & secrets
+.env
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Datasets, uploads, cache, and database
+data/datasets/
+data/uploads/
+data/cache/
+*.db
+*.sqlite
+
+# Model weights
+ml/models/*.pt
+ml/models/*.pth
+ml/models/*.onnx
