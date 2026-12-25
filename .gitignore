@@ -1,3 +1,25 @@
+# Environment variables and secrets
+.env
+
+# Python virtual environment
+venv/
+__pycache__/
+*.py[cod]
+
+# Database files
+*.db
+
+# Uploaded files
+data/uploads/
+data/audio/
+
+# IDE files
+.vscode/
+.idea/
+
+# Python testing
+.pytest_cache/
+.coverage
 # Environment & secrets
 .env
 venv/
