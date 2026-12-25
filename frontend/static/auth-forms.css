@@ -1,0 +1,36 @@
+/* auth-forms.css - styles for the email/password form on login.html and signup.html.
+ * Load it AFTER your theme. It only styles the new form pieces (all class names start with "auth-"). */
+.auth-form { display: grid; gap: .65rem; margin: 0; }
+.auth-field { display: grid; gap: .28rem; }
+.auth-field span { font-size: .74rem; font-weight: 500; letter-spacing: .05em; color: #e3edd4; }
+.auth-field input { width: 100%; box-sizing: border-box; padding: .68rem .9rem; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .42); background: rgba(255, 255, 255, .14); color: #fff; font: inherit; font-size: .96rem; transition: border-color .15s, box-shadow .15s, background .15s; }
+.auth-field input::placeholder { color: rgba(255, 255, 255, .62); }
+.auth-field input:focus { outline: none; border-color: #b7d94c; background: rgba(255, 255, 255, .2); box-shadow: 0 0 0 3px rgba(183, 217, 76, .35); }
+.auth-field input:-webkit-autofill { -webkit-text-fill-color: #fff; transition: background-color 9999s; }
+.auth-btn { display: inline-flex; justify-content: center; align-items: center; background: #fff; color: #1d241a; border: 0; border-radius: 12px; padding: .75rem 1.2rem; font: inherit; font-weight: 600; cursor: pointer; transition: background .15s, transform .15s; }
+.auth-btn:hover:not(:disabled) { background: #eef5d3; transform: translateY(-1px); }
+.auth-btn:disabled { opacity: .65; cursor: wait; }
+.auth-divider { display: flex; align-items: center; gap: .8rem; color: #dbe8c8; font-size: .8rem; margin: .2rem 0; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: rgba(255, 255, 255, .3); }
+.auth-error { color: #ffd0cb; font-size: .88rem; }
+.auth-error:empty { display: none; }
+.auth-switch { font-size: .9rem; text-align: center; margin: .2rem 0 0; color: #eaf2dc; }
+.auth-switch a { color: #fff; font-weight: 600; text-underline-offset: 3px; }
+
+/* ---------- make the card fit the screen (login + sign-up) ---------- */
+.login-panel { scrollbar-width: thin; }
+.login-panel h2 { font-size: 1.35rem; margin: 0; }
+.login-panel p { font-size: .9rem; line-height: 1.45; margin: 0; }
+.login-panel .checks { margin: 0; gap: .25rem; }
+.login-panel .checks li { font-size: .84rem; line-height: 1.35; }
+.auth-form { gap: .5rem; }
+.auth-field { gap: .2rem; }
+.auth-field input { padding: .55rem .8rem; font-size: .92rem; }
+.auth-btn { padding: .62rem 1rem; }
+.auth-divider { margin: 0; }
+.login-panel #g-signin { min-height: 40px; }
+.login-panel .auth-switch { margin: .1rem 0 0; font-size: .92rem; }
+@media (min-width: 761px) {
+  .login-panel { width: min(480px, calc(100% - 6.4rem)); padding: 1.25rem 1.4rem; gap: .6rem;
+                 max-height: calc(100vh - 6rem); overflow-y: auto; }   /* never taller than the screen */
+}

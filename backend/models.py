@@ -1,4 +1,4 @@
-"""models.py - plain dataclasses that mirror the SQLite tables (CropSage, Twinkle / Week 1)."""
+"""models.py - plain dataclasses that mirror the SQLite tables (CropSage, Twinkle)."""
 from __future__ import annotations
 
 import json
@@ -10,16 +10,17 @@ from typing import Optional
 @dataclass
 class User:
     id: int
-    google_sub: str
+    google_sub: str            # Google's stable user id
     email: str
     name: str
     picture: Optional[str]
-    preferred_language: str  # "en" or "hi"
+    preferred_language: str    # "en" or "hi"
     created_at: str
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "User":
-        return cls(**{k: row[k] for k in row.keys()})
+        names = cls.__dataclass_fields__.keys()        # ignores any extra columns
+        return cls(**{k: row[k] for k in row.keys() if k in names})
 
     def to_dict(self) -> dict:
         return asdict(self)
