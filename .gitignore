@@ -29,3 +29,43 @@ env/
 Thumbs.db
 .vscode/
 .idea/
+# Environment variables and secrets
+.env
+
+# Python virtual environment
+venv/
+__pycache__/
+*.py[cod]
+
+# Database files
+*.db
+
+# Uploaded files
+data/uploads/
+data/audio/
+
+# IDE files
+.vscode/
+.idea/
+
+# Python testing
+.pytest_cache/
+.coverage
+# Environment & secrets
+.env
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Datasets, uploads, cache, and database
+data/datasets/
+data/uploads/
+data/cache/
+*.db
+*.sqlite
+
+# Model weights
+ml/models/*.pt
+ml/models/*.pth
+ml/models/*.onnx
