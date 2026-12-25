@@ -1,3 +1,15 @@
+langgraph
+langchain
+langchain-core
+langchain-google-genai
+langchain-groq
+langchain-mistralai
+fastmcp
+chromadb
+sentence-transformers
+httpx
+python-dotenv
+pydantic
 torch>=2.2.0
 torchvision>=0.17.0
 pillow>=10.0.0
