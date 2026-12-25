@@ -25,6 +25,8 @@ class TestDiseaseMCP(unittest.TestCase):
         self.assertEqual(_parse_class_label("Apple leaf"), ("Apple", "healthy"))
         self.assertEqual(_parse_class_label("Wheat___Brown_rust"), ("Wheat", "Brown rust"))
         self.assertEqual(_parse_class_label("Rice Blast"), ("Rice", "Blast"))
+        self.assertEqual(_parse_class_label("Guava Red Rust"), ("Guava", "Red Rust"))
+        self.assertEqual(_parse_class_label("Mango Anthracnose"), ("Mango", "Anthracnose"))
     def test_missing_image_returns_error(self) -> None:
         res = detect_disease("non_existent_leaf_12345.jpg")
         self.assertFalse(res["ok"])
