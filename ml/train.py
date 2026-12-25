@@ -51,19 +51,31 @@ def create_dataloaders(
         val_ds = Subset(ImageFolder(data_dir, transform=get_transforms(img_size, is_train=False)), val_idx.indices)
         train_targets = [base_ds.targets[i] for i in train_idx.indices]
 
+    loader_kwargs = {
+        "batch_size": batch_size,
+        "num_workers": num_workers,
+        "pin_memory": torch.cuda.is_available(),
+        "persistent_workers": num_workers > 0,
+    }
     if weighted_sampling:
         counts = Counter(train_targets)
         sample_weights = [1.0 / counts[t] for t in train_targets]
         sampler = WeightedRandomSampler(sample_weights, num_samples=len(sample_weights), replacement=True)
-        train_loader = DataLoader(train_ds, batch_size=batch_size, sampler=sampler, num_workers=num_workers)
+        train_loader = DataLoader(train_ds, sampler=sampler, **loader_kwargs)
     else:
-        train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers)
+        train_loader = DataLoader(train_ds, shuffle=True, **loader_kwargs)
 
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers)
+    val_loader = DataLoader(val_ds, shuffle=False, **loader_kwargs)
     return train_loader, val_loader, class_names
 
 
-def evaluate_epoch(model: nn.Module, loader: DataLoader, criterion: nn.Module, device: torch.device) -> tuple[float, float]:
+def evaluate_epoch(
+    model: nn.Module,
+    loader: DataLoader,
+    criterion: nn.Module,
+    device: torch.device,
+    use_amp: bool = False,
+) -> tuple[float, float]:
     """Run validation and return (avg_loss, accuracy)."""
     model.eval()
     total_loss = 0.0
@@ -72,9 +84,11 @@ def evaluate_epoch(model: nn.Module, loader: DataLoader, criterion: nn.Module, d
 
     with torch.no_grad():
         for images, labels in loader:
-            images, labels = images.to(device), labels.to(device)
-            outputs = model(images)
-            loss = criterion(outputs, labels)
+            images = images.to(device, non_blocking=True)
+            labels = labels.to(device, non_blocking=True)
+            with torch.amp.autocast("cuda", enabled=use_amp):
+                outputs = model(images)
+                loss = criterion(outputs, labels)
             total_loss += loss.item() * images.size(0)
             preds = outputs.argmax(dim=1)
             correct += (preds == labels).sum().item()
@@ -95,11 +109,13 @@ def main() -> None:
     parser.add_argument("--num-workers", type=int, default=2)
     parser.add_argument("--resume", type=Path, default=None, help="Optional checkpoint path to fine-tune from (e.g. PlantVillage -> FieldPlant).")
     parser.add_argument("--weighted-sampling", action="store_true", help="Balance rare classes with inverse-frequency WeightedRandomSampler.")
+    parser.add_argument("--amp", action="store_true", help="Enable CUDA automatic mixed precision (FP16) for faster GPU training.")
     parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "ml" / "models" / "best_model.pt")
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Using device: {device}")
+    use_amp = args.amp and device.type == "cuda"
+    print(f"Using device: {device} | AMP: {use_amp}")
 
     train_loader, val_loader, class_names = create_dataloaders(
         args.data_dir, args.img_size, args.batch_size, args.val_split, args.num_workers, args.weighted_sampling
@@ -117,6 +133,7 @@ def main() -> None:
     criterion = nn.CrossEntropyLoss()
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     best_acc = 0.0
@@ -127,19 +144,22 @@ def main() -> None:
         total = 0
 
         for images, labels in train_loader:
-            images, labels = images.to(device), labels.to(device)
-            optimizer.zero_grad()
-            outputs = model(images)
-            loss = criterion(outputs, labels)
-            loss.backward()
-            optimizer.step()
+            images = images.to(device, non_blocking=True)
+            labels = labels.to(device, non_blocking=True)
+            optimizer.zero_grad(set_to_none=True)
+            with torch.amp.autocast("cuda", enabled=use_amp):
+                outputs = model(images)
+                loss = criterion(outputs, labels)
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
 
             running_loss += loss.item() * images.size(0)
             total += images.size(0)
 
         scheduler.step()
         train_loss = running_loss / max(total, 1)
-        val_loss, val_acc = evaluate_epoch(model, val_loader, criterion, device)
+        val_loss, val_acc = evaluate_epoch(model, val_loader, criterion, device, use_amp=use_amp)
         print(f"Epoch {epoch:02d}/{args.epochs:02d} | train_loss={train_loss:.4f} | val_loss={val_loss:.4f} | val_acc={val_acc:.4f}")
 
         if val_acc >= best_acc:
