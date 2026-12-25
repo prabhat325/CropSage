@@ -1,3 +1,34 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+.pytest_cache/
+
+# Secrets and local settings (never commit these)
+.env
+
+# Runtime data: database, uploaded photos, cached API responses
+/data/
+/backend/data/
+*.db
+*.sqlite3
+
+# Local test tools (fake data, test login) - never push
+/backend/stub_server.py
+
+# Backups made by helper scripts
+*.bak
+
+# Logs
+*.log
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
 # Environment variables and secrets
 .env
 

@@ -1,0 +1,244 @@
+/* dashboard.js - weather, mandi prices and past detections for dashboard.html.
+ *
+ * Backend contract assumed (agree the exact shape with Trisha):
+ *   GET /dashboard?language=en|hi  ->  {"ok": true, "data": {
+ *     user: {name, email, picture, preferred_language},
+ *     weather: null | {location, as_of: "YYYY-MM-DD", cached: bool,
+ *                      forecast: [{date, temp_max, temp_min, rain_chance, wind_kmh}],
+ *                      spray_advice, irrigation_advice},
+ *     mandi:   null | {commodity, as_of, cached, best_market,
+ *                      prices: [{market, price_per_quintal, date}]},
+ *     detections: [{id, crop, disease, confidence, low_confidence, created_at}] }}
+ *   401 => not signed in. weather/mandi may be null when the source failed and no cache exists.
+ */
+(function () {
+"use strict";
+window.__dashboardLoaded = true;            // lets dashboard.html tell if this script ran
+
+const T = {
+  en: {
+    chat: "Chat", dashboard: "Dashboard", logout: "Sign out",
+    title: "Your farm dashboard", hello: "Welcome", subtitle: "Weather, mandi prices and your past leaf checks in one place.",
+    weather: "Weather forecast", mandi: "Mandi prices", detections: "Past detections",
+    updated: "Updated", saved: "Showing saved data from", rain: "Rain", wind: "Wind",
+    spray: "Spraying:", irrigation: "Irrigation:",
+    market: "Market", price: "Price (Rs/quintal)", date: "Price date", best: "Best price",
+    crop: "Crop", disease: "Disease", confidence: "Confidence", checked: "Checked", low: "Low confidence",
+    noWeather: "Weather is not available right now. Please try again later.",
+    noMandi: "Mandi prices are not available right now. Please try again later.",
+    noDet: "No leaf photos checked yet. Upload one in the chat to see it here.",
+    failed: "Could not load the dashboard. Please try again.",
+    statBest: "Best wheat price", statRain: "Rain chance today", statChecks: "Leaf checks", statLow: "low confidence",
+  },
+  hi: {
+    chat: "चैट", dashboard: "डैशबोर्ड", logout: "साइन आउट",
+    title: "आपका खेत डैशबोर्ड", hello: "स्वागत है", subtitle: "मौसम, मंडी भाव और आपकी पुरानी पत्ती जाँचें, एक जगह।",
+    weather: "मौसम का पूर्वानुमान", mandi: "मंडी भाव", detections: "पिछली जाँचें",
+    updated: "अपडेट", saved: "सहेजा हुआ डेटा, तारीख", rain: "बारिश", wind: "हवा",
+    spray: "छिड़काव:", irrigation: "सिंचाई:",
+    market: "मंडी", price: "भाव (₹/क्विंटल)", date: "भाव की तारीख", best: "सबसे अच्छा भाव",
+    crop: "फसल", disease: "रोग", confidence: "भरोसा", checked: "जाँच की तारीख", low: "भरोसा कम",
+    noWeather: "अभी मौसम की जानकारी उपलब्ध नहीं है। कृपया बाद में कोशिश करें।",
+    noMandi: "अभी मंडी भाव उपलब्ध नहीं हैं। कृपया बाद में कोशिश करें।",
+    noDet: "अभी तक कोई पत्ती की फोटो नहीं जाँची गई। चैट में फोटो भेजें।",
+    failed: "डैशबोर्ड लोड नहीं हो सका। कृपया दोबारा कोशिश करें।",
+    statBest: "गेहूँ का सबसे अच्छा भाव", statRain: "आज बारिश की संभावना", statChecks: "पत्ती की जाँचें", statLow: "कम भरोसा",
+  },
+};
+
+let lang = "en";
+try { lang = localStorage.getItem("cropsage_lang") || "en"; } catch (_) {}
+let model = null;                       // last /dashboard data
+
+const $ = (id) => document.getElementById(id);
+const t = (k) => T[lang][k];
+const locale = () => (lang === "hi" ? "hi-IN" : "en-IN");
+function setText(id, text) { const el = $(id); if (el) el.textContent = text; }
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function parseDate(d) {                 // "YYYY-MM-DD" or ISO timestamp -> Date (local), or null
+  if (!d) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  const dt = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d);
+  return isNaN(dt) ? null : dt;
+}
+function fmtDate(d) {
+  const dt = parseDate(d);
+  return dt ? dt.toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" }) : esc(d || "-");
+}
+function fmtDay(d) {
+  const dt = parseDate(d);
+  return dt ? dt.toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" }) : esc(d || "-");
+}
+function money(n) { return typeof n === "number" ? "₹" + n.toLocaleString(locale()) : esc(n ?? "-"); }
+
+/* ---------- icons ---------- */
+const svg = (inner) => `<svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
+const ICON_SUN = svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>');
+const ICON_CLOUD = svg('<path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 11a3.5 3.5 0 0 1 .5 7z"/>');
+const ICON_RAIN = svg('<path d="M7 15a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 8a3.5 3.5 0 0 1 .5 7"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>');
+const ICON_LEAF = svg('<path d="M5 19C5 10 10 5 20 4c0 10-5 15-14 15z"/><path d="M5 19c3-5 6-8 10-10"/>');
+const ICON_DROP_FILL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C12 3 5 11 5 15a7 7 0 0 0 14 0C19 11 12 3 12 3z"/></svg>';
+const ICON_LEAF_FILL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21C6 20 3 15 4 8c5 0 8 3 8 9z"/><path d="M12 21c6-1 9-6 8-13-5 0-8 3-8 9z" opacity=".6"/></svg>';
+function wxIcon(rain) { return rain >= 50 ? ICON_RAIN : rain >= 20 ? ICON_CLOUD : ICON_SUN; }
+
+/* ---------- renderers ---------- */
+function staleNote(src) {
+  return src.cached ? `<div class="stale">${esc(t("saved"))} ${fmtDate(src.as_of)}</div>` : "";
+}
+function heading(iconHtml, text) {
+  return `<h2><span class="hico">${iconHtml}</span>${esc(text)}</h2>`;
+}
+
+function statTile(icon, val, label) {
+  return `<div class="stat"><span class="ico">${icon}</span><div><div class="val">${val}</div><div class="lbl">${label}</div></div></div>`;
+}
+function renderStats(m) {
+  const el = $("stats");
+  if (!el) return;
+  if (!m) { el.innerHTML = ""; return; }
+  const mandi = m.mandi || {};
+  const best = (mandi.prices || []).find((p) => p.market === mandi.best_market);
+  const today = ((m.weather || {}).forecast || [])[0];
+  const dets = m.detections || [];
+  const low = dets.filter((d) => d.low_confidence).length;
+  el.innerHTML =
+    statTile("&#8377;", best ? money(best.price_per_quintal) : "-", best ? `${esc(t("statBest"))} - ${esc(best.market)}` : esc(t("statBest"))) +
+    statTile(ICON_DROP_FILL, today ? `${esc(today.rain_chance)}%` : "-", esc(t("statRain"))) +
+    statTile(ICON_LEAF_FILL, String(dets.length), low ? `${esc(t("statChecks"))} (${low} ${esc(t("statLow"))})` : esc(t("statChecks")));
+}
+
+function renderWeather(w) {
+  const el = $("weather-card");
+  if (!el) return;
+  const title = w && w.location ? `${t("weather")} - ${w.location}` : t("weather");
+  if (!w || !(w.forecast || []).length) {
+    el.innerHTML = `${heading(ICON_CLOUD, t("weather"))}<p class="empty-note">${esc(t("noWeather"))}</p>`;
+    return;
+  }
+  const days = w.forecast.map((f) => `
+    <div class="day ${f.rain_chance >= 50 ? "wet" : ""}">
+      <div class="dtop"><div class="d">${fmtDay(f.date)}</div><span class="wx">${wxIcon(f.rain_chance)}</span></div>
+      <div class="temp">${esc(f.temp_max)}° / ${esc(f.temp_min)}°C</div>
+      <div class="meta">${esc(t("rain"))}: ${esc(f.rain_chance)}%</div>
+      <div class="meta">${esc(t("wind"))}: ${esc(f.wind_kmh)} km/h</div>
+    </div>`).join("");
+  el.innerHTML = `
+    ${heading(ICON_CLOUD, title)}
+    <p class="stamp">${esc(t("updated"))}: ${fmtDate(w.as_of)}</p>
+    ${staleNote(w)}
+    <div class="days">${days}</div>
+    <div class="advice">
+      ${w.spray_advice ? `<p><strong>${esc(t("spray"))}</strong>${esc(w.spray_advice)}</p>` : ""}
+      ${w.irrigation_advice ? `<p><strong>${esc(t("irrigation"))}</strong>${esc(w.irrigation_advice)}</p>` : ""}
+    </div>`;
+}
+
+function renderMandi(m) {
+  const el = $("mandi-card");
+  if (!el) return;
+  const rupee = "&#8377;";
+  if (!m || !(m.prices || []).length) {
+    el.innerHTML = `${heading(rupee, t("mandi"))}<p class="empty-note">${esc(t("noMandi"))}</p>`;
+    return;
+  }
+  const vals = m.prices.map((p) => p.price_per_quintal).filter((n) => typeof n === "number");
+  const max = Math.max(...vals), min = Math.min(...vals);
+  const pct = (v) => (vals.length > 1 && max > min ? 35 + 65 * ((v - min) / (max - min)) : 100);
+  const rows = m.prices.map((p) => `
+    <tr class="${p.market === m.best_market ? "best" : ""}">
+      <td>${esc(p.market)}${p.market === m.best_market ? ` <span class="pill">${esc(t("best"))}</span>` : ""}</td>
+      <td>${money(p.price_per_quintal)}</td>
+      <td class="barcell"><span class="bar" style="width:${pct(p.price_per_quintal).toFixed(0)}%"></span></td>
+      <td>${fmtDate(p.date)}</td>
+    </tr>`).join("");
+  el.innerHTML = `
+    ${heading(rupee, m.commodity ? `${t("mandi")} - ${m.commodity}` : t("mandi"))}
+    <p class="stamp">${esc(t("updated"))}: ${fmtDate(m.as_of)}</p>
+    ${staleNote(m)}
+    <div class="table-wrap"><table>
+      <thead><tr><th>${esc(t("market"))}</th><th>${esc(t("price"))}</th><th></th><th>${esc(t("date"))}</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>`;
+}
+
+function renderDetections(list) {
+  const el = $("detections-card");
+  if (!el) return;
+  if (!list || !list.length) {
+    el.innerHTML = `${heading(ICON_LEAF, t("detections"))}<p class="empty-note">${esc(t("noDet"))}</p>`;
+    return;
+  }
+  const rows = list.map((d) => {
+    const has = typeof d.confidence === "number";
+    const pct = has ? Math.round(d.confidence * 100) : null;
+    return `<tr>
+      <td>${esc(d.crop || "-")}</td>
+      <td>${esc(d.disease || "-")}</td>
+      <td>${has ? `<span class="mini ${d.low_confidence ? "low" : ""}"><span style="width:${pct}%"></span></span>` : ""}<span class="pill ${d.low_confidence ? "low" : ""}">${has ? pct + "%" : "-"}</span>${d.low_confidence ? " " + esc(t("low")) : ""}</td>
+      <td>${fmtDate(d.created_at)}</td>
+    </tr>`;
+  }).join("");
+  el.innerHTML = `
+    ${heading(ICON_LEAF, t("detections"))}
+    <div class="table-wrap"><table>
+      <thead><tr><th>${esc(t("crop"))}</th><th>${esc(t("disease"))}</th><th>${esc(t("confidence"))}</th><th>${esc(t("checked"))}</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>`;
+}
+
+function renderAll() {
+  document.documentElement.lang = lang;
+  setText("nav-chat-label", t("chat"));
+  setText("nav-dash-label", t("dashboard"));
+  setText("logout-label", t("logout"));
+  setText("title", t("title"));
+  const name = model && model.user && model.user.name ? ` - ${t("hello")}, ${model.user.name}` : "";
+  setText("subtitle", t("subtitle") + name);
+  document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  renderStats(model);
+  renderWeather(model && model.weather);
+  renderMandi(model && model.mandi);
+  renderDetections(model && model.detections);
+}
+
+/* ---------- data ---------- */
+async function load() {
+  try {
+    const res = await fetch("/dashboard?language=" + encodeURIComponent(lang), { credentials: "same-origin" });
+    if (res.status === 401) { window.location.href = "login.html"; return; }
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || body.ok === false) throw new Error(body.error || t("failed"));
+    model = body.data;
+  } catch (e) {
+    model = { weather: null, mandi: null, detections: [] };
+    renderAll();
+    setText("subtitle", e.message || t("failed"));
+    return;
+  }
+  renderAll();
+}
+
+function doLogout() {
+  if (typeof window.logout === "function") return window.logout();          // from auth.js
+  fetch("/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {}).then(() => { window.location.href = "login.html"; });
+}
+
+function init() {
+  renderAll();
+  $("logout").addEventListener("click", doLogout);
+  document.querySelectorAll(".lang button").forEach((b) =>
+    b.addEventListener("click", () => {
+      lang = b.dataset.lang;
+      try { localStorage.setItem("cropsage_lang", lang); } catch (_) {}
+      load();                                          // refetch so advice text comes back in the new language
+    }));
+  load();
+}
+
+// start now if the page is already parsed (e.g. when this file was loaded by the fallback), else wait
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+else init();
+})();
