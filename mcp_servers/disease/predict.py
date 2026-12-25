@@ -26,10 +26,10 @@ _PT_CACHE: dict[str, tuple[object, list[str], int, object]] = {}
 
 _KNOWN_CROPS = (
     "Apple", "Banana", "Bean", "Bell_pepper", "Blueberry", "Cherry",
-    "Citrus", "Corn", "Cotton", "Grape", "Groundnut", "Guava", "Mango",
-    "Orange", "Paddy", "Peach", "Pepper", "Potato", "Raspberry", "Rice",
-    "Soyabean", "Soybean", "Squash", "Strawberry", "Sugarcane", "Tea",
-    "Tomato", "Wheat",
+    "Citrus", "Corn", "Cotton", "Cucumber", "Grape", "Groundnut", "Guava",
+    "Lemon", "Mango", "Orange", "Paddy", "Peach", "Pepper", "Potato",
+    "Pumpkin", "Raspberry", "Rice", "Soyabean", "Soybean", "Squash",
+    "Strawberry", "Sugarcane", "Tea", "Tomato", "Wheat",
 )
 
 
@@ -40,6 +40,13 @@ def _parse_class_label(raw_label: str) -> tuple[str, str]:
 
     cleaned = raw_label.replace("_", " ").strip()
     lower = cleaned.lower()
+
+    for prefix in ("healthy ", "diseased "):
+        if lower.startswith(prefix):
+            crop_part = cleaned[len(prefix):].strip()
+            if crop_part:
+                return crop_part.title(), prefix.strip()
+
     for crop in _KNOWN_CROPS:
         crop_clean = crop.replace("_", " ").lower()
         if lower.startswith(crop_clean + " "):
