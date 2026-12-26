@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - CropSage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Source+Sans+3:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/style.css">
+  <link rel="stylesheet" href="static/style.css">
+<link rel="stylesheet" href="static/style.css">
+<link rel="stylesheet" href="static/theme-premium.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <main class="login">
+    <section class="login-hero">
+      <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="#0a6b5b" d="M16 26C9 25 6 19 7 11c6 0 9 4 9 11z"/><path fill="#3ddc97" d="M16 26c7-1 10-7 9-15-6 0-9 4-9 11z"/></svg></span>CropSage</div>
+      <h1>Know what is wrong with your crop.</h1>
+      <p>Upload a photo of a tomato or potato leaf and get a diagnosis, plus treatment advice that links to its official source.</p>
+    </section>
+    <section class="login-panel">
+      <h2>Sign in</h2>
+      <p><ul class="checks">
+  <li>Diagnose tomato and potato leaf diseases from a photo</li>
+  <li>Treatment advice linked to official sources</li>
+  <li>Weather, spraying and mandi price guidance</li>
+  <li>In English and Hindi</li>
+</ul>Use your Google account. No password to remember. Your photos and history stay private to you.</p>
+      <div id="g-signin"></div>
+      <div id="login-error" class="form-error" role="alert"></div>
+    </section>
+  </main>
+  <script src="static/auth.js"></script>
+</body>
+</html>
