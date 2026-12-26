@@ -208,9 +208,16 @@ async function send(forcedText) {
         body: form
       });
 
+      const prediction = upload.disease_prediction;
+
       addBotMessage({
-        reply: upload.message || "Photo uploaded successfully.",
-        detection: upload.detection
+        reply: "Photo uploaded and prediction completed.",
+        detection: prediction ? {
+          crop: prediction.crop,
+          disease: prediction.disease,
+          confidence: prediction.confidence,
+          low_confidence: prediction.is_uncertain
+        } : null
       });
     }
 
