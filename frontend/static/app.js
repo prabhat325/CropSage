@@ -10,8 +10,7 @@
  * The HTML already contains English labels, so the page is readable even if this script fails.
  * This script only swaps labels when the language changes, and skips any element that is missing.
  */
-const MAX_BYTES = 5 * 1024 * 1024;           // 5 MB (the server enforces its own limit too)
-const ALLOWED_TYPES = ["image/jpeg", "image/png"];
+const MAX_BYTES = 10 * 1024 * 1024;          // 10 MB (the server enforces its own limit too)
 const LOW_CONFIDENCE = 0.70;
 
 const T = {
@@ -20,7 +19,7 @@ const T = {
     clearConfirm: "Clear all your saved chat history? This cannot be undone.",
     attach: "Add leaf photo", send: "Send", remove: "Remove",
     placeholder: "Ask about your crop, weather, or prices...",
-    hint: "JPG or PNG, up to 5 MB. Press Enter to send, Shift+Enter for a new line.",
+    hint: "Any image format (JPG, PNG, WEBP, BMP, GIF, etc.), up to 10 MB. Press Enter to send, Shift+Enter for a new line.",
     chip: "Personalized farming",
     emptyTitle: "Start with a leaf photo or a question",
     emptyText: "Add a clear photo of one tomato or potato leaf, or ask about spraying, irrigation or mandi prices.",
@@ -29,8 +28,8 @@ const T = {
     sug3t: "Mandi prices", sug3d: "Compare wheat prices nearby", sug3q: "What is the wheat price in nearby mandis?",
     thinking: "Checking...", confidence: "Confidence",
     lowWarn: "Low confidence. Please show this to a local agriculture expert before treating.",
-    sources: "Sources", badType: "Please choose a JPG or PNG photo.",
-    tooBig: "That photo is over 5 MB. Please choose a smaller one.",
+    sources: "Sources", badType: "Please choose a valid image file.",
+    tooBig: "That photo is over 10 MB. Please choose a smaller one.",
     failed: "Something went wrong. Please try again.", photoSent: "Leaf photo",
   },
   hi: {
@@ -38,7 +37,7 @@ const T = {
     clearConfirm: "क्या आप अपनी सभी सहेजी गई चैट हटाना चाहते हैं? इसे वापस नहीं लाया जा सकता।",
     attach: "पत्ती की फोटो जोड़ें", send: "भेजें", remove: "हटाएँ",
     placeholder: "अपनी फसल, मौसम या भाव के बारे में पूछें...",
-    hint: "JPG या PNG, अधिकतम 5 MB। भेजने के लिए Enter दबाएँ।",
+    hint: "कोई भी इमेज फ़ॉर्मेट (JPG, PNG, WEBP, आदि), अधिकतम 10 MB। भेजने के लिए Enter दबाएँ।",
     chip: "व्यक्तिगत खेती",
     emptyTitle: "पत्ती की फोटो या सवाल से शुरू करें",
     emptyText: "टमाटर या आलू की एक पत्ती की साफ फोटो जोड़ें, या छिड़काव, सिंचाई या मंडी भाव के बारे में पूछें।",
@@ -47,8 +46,8 @@ const T = {
     sug3t: "मंडी भाव", sug3d: "आसपास गेहूँ के भाव की तुलना", sug3q: "आसपास की मंडियों में गेहूँ का भाव क्या है?",
     thinking: "जाँच हो रही है...", confidence: "भरोसा",
     lowWarn: "भरोसा कम है। उपचार से पहले कृपया स्थानीय कृषि विशेषज्ञ को दिखाएँ।",
-    sources: "स्रोत", badType: "कृपया JPG या PNG फोटो चुनें।",
-    tooBig: "फोटो 5 MB से बड़ी है। कृपया छोटी फोटो चुनें।",
+    sources: "स्रोत", badType: "कृपया कोई मान्य इमेज फ़ाइल चुनें।",
+    tooBig: "फोटो 10 MB से बड़ी है। कृपया छोटी फोटो चुनें।",
     failed: "कुछ गड़बड़ हुई। कृपया दोबारा कोशिश करें।", photoSent: "पत्ती की फोटो",
   },
 };
@@ -137,7 +136,7 @@ function addTyping() {
 /* ---------- file selection ---------- */
 function setFile(file) {
   if (file) {
-    if (!ALLOWED_TYPES.includes(file.type)) return addBotMessage(t("badType"), { error: true });
+    if (file.type && !file.type.startsWith("image/")) return addBotMessage(t("badType"), { error: true });
     if (file.size > MAX_BYTES) return addBotMessage(t("tooBig"), { error: true });
   }
   if (pendingFile) URL.revokeObjectURL($("preview-img").src);

@@ -15,7 +15,9 @@ if str(PROJECT_ROOT) not in sys.path:
 DEFAULT_ONNX_MODEL = PROJECT_ROOT / "ml" / "models" / "best_model.onnx"
 DEFAULT_ONNX_META = PROJECT_ROOT / "ml" / "models" / "model_meta.json"
 DEFAULT_PT_CHECKPOINT = PROJECT_ROOT / "ml" / "models" / "best_model.pt"
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
+ALLOWED_EXTENSIONS = {
+    ".jpg", ".jpeg", ".jfif", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".avif",
+}
 
 _IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 _IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
@@ -158,7 +160,10 @@ def predict_disease(
         return {
             "ok": False,
             "data": None,
-            "error": f"Unsupported image format '{img_file.suffix}'. Use JPG or PNG.",
+            "error": (
+                f"Unsupported image format '{img_file.suffix}'. "
+                "Use JPG, JPEG, PNG, WEBP, BMP, GIF, TIFF, or AVIF."
+            ),
         }
 
     try:
