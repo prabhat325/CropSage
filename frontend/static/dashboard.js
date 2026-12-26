@@ -17,7 +17,7 @@ window.__dashboardLoaded = true;            // lets dashboard.html tell if this 
 
 const T = {
   en: {
-    chat: "Chat", dashboard: "Dashboard", tools: "Tools", logout: "Sign out",
+    chat: "Chat", dashboard: "Dashboard", logout: "Sign out",
     title: "Your farm dashboard", hello: "Welcome", subtitle: "Weather, mandi prices and your past leaf checks in one place.",
     weather: "Weather forecast", mandi: "Mandi prices", detections: "Past detections",
     updated: "Updated", saved: "Showing saved data from", rain: "Rain", wind: "Wind",
@@ -57,7 +57,7 @@ const T = {
     statBest: "Best wheat price", statRain: "Rain chance today", statChecks: "Leaf checks", statLow: "low confidence",
   },
   hi: {
-    chat: "चैट", dashboard: "डैशबोर्ड", tools: "टूल्स", logout: "साइन आउट",
+    chat: "चैट", dashboard: "डैशबोर्ड", logout: "साइन आउट",
     title: "आपका खेत डैशबोर्ड", hello: "स्वागत है", subtitle: "मौसम, मंडी भाव और आपकी पुरानी पत्ती जाँचें, एक जगह।",
     weather: "मौसम का पूर्वानुमान", mandi: "मंडी भाव", detections: "पिछली जाँचें",
     updated: "अपडेट", saved: "सहेजा हुआ डेटा, तारीख", rain: "बारिश", wind: "हवा",
@@ -410,7 +410,6 @@ function renderAll() {
   document.documentElement.lang = lang;
   setText("nav-chat-label", t("chat"));
   setText("nav-dash-label", t("dashboard"));
-  setText("nav-tools-label", t("tools"));
   setText("logout-label", t("logout"));
   setText("use-location-label", t("useLoc"));
   setText("manual-city-btn", t("setBtn"));
