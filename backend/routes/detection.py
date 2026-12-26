@@ -2,6 +2,8 @@ import mimetypes
 
 from fastapi.responses import FileResponse
 from pathlib import Path
+from ml.predict import predict_disease
+from starlette.concurrency import run_in_threadpool
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
@@ -31,20 +33,32 @@ async def upload_crop_image(
         # 1. Validate and save the uploaded image
         saved_image = await save_uploaded_image(image)
 
-        # 2. Create a database record
+        # 2. Run the trained ML model
+        prediction = await run_in_threadpool(
+            predict_disease,
+            saved_image["image_path"]
+        )
+
+        confidence = float(prediction["confidence"])
+        is_uncertain = confidence < 0.70
+
+        # 3. Save the prediction in the database
         detection = Detection(
             user_id=current_user.id,
-            image_path=saved_image["image_path"]
+            image_path=saved_image["image_path"],
+            crop_name=prediction["crop"],
+            disease_name=prediction["disease"],
+            confidence=str(confidence)
         )
 
         db.add(detection)
         db.commit()
         db.refresh(detection)
 
-        # 3. Return upload and database information
+        # 4. Return the prediction to the frontend
         return {
             "ok": True,
-            "message": "Image uploaded and detection record created.",
+            "message": "Image uploaded and prediction completed.",
             "data": {
                 "detection_id": detection.id,
                 "filename": saved_image["filename"],
@@ -52,13 +66,26 @@ async def upload_crop_image(
                 "file_size": saved_image["file_size"],
                 "image_format": saved_image["image_format"],
                 "user_id": current_user.id,
-                "status": "pending",
-                "disease_prediction": None
+                "status": "completed",
+                "disease_prediction": {
+                    "crop": prediction["crop"],
+                    "disease": prediction["disease"],
+                    "confidence": confidence,
+                    "is_uncertain": is_uncertain,
+                    "top_predictions": prediction["top_predictions"]
+                }
             },
             "error": None
         }
 
     except ValueError as error:
+        db.rollback()
+
+        if saved_image:
+            Path(saved_image["image_path"]).unlink(
+                missing_ok=True
+            )
+
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(error)
@@ -67,13 +94,27 @@ async def upload_crop_image(
     except SQLAlchemyError:
         db.rollback()
 
-        # Remove the saved image if database storage fails
         if saved_image:
-            Path(saved_image["image_path"]).unlink(missing_ok=True)
+            Path(saved_image["image_path"]).unlink(
+                missing_ok=True
+            )
 
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Could not save detection record."
+        )
+
+    except Exception:
+        db.rollback()
+
+        if saved_image:
+            Path(saved_image["image_path"]).unlink(
+                missing_ok=True
+            )
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Disease prediction failed. Please try again."
         )
 
     finally:
