@@ -27,6 +27,12 @@ const T = {
     noWeather: "Weather is not available right now. Please try again later.",
     noMandi: "Mandi prices are not available right now. Please try again later.",
     noDet: "No leaf photos checked yet. Upload one in the chat to see it here.",
+    useLoc: "Use my location",
+    detectingLoc: "Detecting location...",
+    locNeeded: "Click 'Use my location' above to see weather and mandi prices for your area.",
+    locDenied: "Location permission was denied. Please allow location access in your browser.",
+    locUnsupported: "Your browser does not support location detection.",
+    locSaved: "Location set to",
     loading: "Loading...",
     failed: "Could not load the dashboard. Please try again.",
     statBest: "Best wheat price", statRain: "Rain chance today", statChecks: "Leaf checks", statLow: "low confidence",
@@ -42,6 +48,12 @@ const T = {
     noWeather: "अभी मौसम की जानकारी उपलब्ध नहीं है। कृपया बाद में कोशिश करें।",
     noMandi: "अभी मंडी भाव उपलब्ध नहीं हैं। कृपया बाद में कोशिश करें।",
     noDet: "अभी तक कोई पत्ती की फोटो नहीं जाँची गई। चैट में फोटो भेजें।",
+    useLoc: "मेरा स्थान पहचानें",
+    detectingLoc: "स्थान पहचाना जा रहा है...",
+    locNeeded: "अपने क्षेत्र का मौसम और मंडी भाव देखने के लिए ऊपर 'मेरा स्थान पहचानें' बटन दबाएँ।",
+    locDenied: "स्थान की अनुमति अस्वीकार की गई। कृपया ब्राउज़र में लोकेशन चालू करें।",
+    locUnsupported: "आपका ब्राउज़र स्थान पहचानने का समर्थन नहीं करता।",
+    locSaved: "आपका स्थान:",
     loading: "लोड हो रहा है...",
     failed: "डैशबोर्ड लोड नहीं हो सका। कृपया दोबारा कोशिश करें।",
     statBest: "गेहूँ का सबसे अच्छा भाव", statRain: "आज बारिश की संभावना", statChecks: "पत्ती की जाँचें", statLow: "कम भरोसा",
@@ -52,6 +64,7 @@ let lang = "en";
 try { lang = localStorage.getItem("cropsage_lang") || "en"; } catch (_) {}
 let model = null;                       // last /dashboard data
 let isLoading = true;
+let lastCoords = null;                  // {lat, lon} when detected via browser geolocation
 
 const $ = (id) => document.getElementById(id);
 const t = (k) => T[lang][k];
@@ -118,7 +131,8 @@ function renderWeather(w) {
   if (!el) return;
   const title = w && w.location ? `${t("weather")} - ${w.location}` : t("weather");
   if (!w || !(w.forecast || []).length) {
-    el.innerHTML = `${heading(ICON_CLOUD, t("weather"))}<p class="empty-note">${esc(isLoading ? t("loading") : t("noWeather"))}</p>`;
+    const msg = isLoading ? t("loading") : (model && model.location_needed ? t("locNeeded") : t("noWeather"));
+    el.innerHTML = `${heading(ICON_CLOUD, t("weather"))}<p class="empty-note">${esc(msg)}</p>`;
     return;
   }
   const days = w.forecast.map((f) => `
@@ -144,7 +158,8 @@ function renderMandi(m) {
   if (!el) return;
   const rupee = "&#8377;";
   if (!m || !(m.prices || []).length) {
-    el.innerHTML = `${heading(rupee, t("mandi"))}<p class="empty-note">${esc(isLoading ? t("loading") : t("noMandi"))}</p>`;
+    const msg = isLoading ? t("loading") : (model && model.location_needed ? t("locNeeded") : t("noMandi"));
+    el.innerHTML = `${heading(rupee, t("mandi"))}<p class="empty-note">${esc(msg)}</p>`;
     return;
   }
   const vals = m.prices.map((p) => p.price_per_quintal).filter((n) => typeof n === "number");
@@ -197,7 +212,11 @@ function renderAll() {
   setText("nav-chat-label", t("chat"));
   setText("nav-dash-label", t("dashboard"));
   setText("logout-label", t("logout"));
+  setText("use-location-label", t("useLoc"));
   setText("title", t("title"));
+  if (model && model.location && model.location.display_name) {
+    setText("location-status", `${t("locSaved")} ${model.location.display_name}`);
+  }
   const name = model && model.user && model.user.name ? ` - ${t("hello")}, ${model.user.name}` : "";
   setText("subtitle", t("subtitle") + name);
   document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
@@ -212,7 +231,11 @@ async function load() {
   isLoading = true;
   renderAll();
   try {
-    const res = await fetch("/dashboard?language=" + encodeURIComponent(lang), { credentials: "same-origin" });
+    let url = "/dashboard?language=" + encodeURIComponent(lang);
+    if (lastCoords) {
+      url += "&lat=" + encodeURIComponent(lastCoords.lat) + "&lon=" + encodeURIComponent(lastCoords.lon);
+    }
+    const res = await fetch(url, { credentials: "same-origin" });
     if (res.status === 401) { window.location.href = "login.html"; return; }
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body.ok === false) throw new Error(body.error || t("failed"));
@@ -228,6 +251,46 @@ async function load() {
   renderAll();
 }
 
+function detectLocation() {
+  if (!navigator.geolocation) {
+    setText("location-status", t("locUnsupported"));
+    return;
+  }
+  const btn = $("use-location-btn");
+  if (btn) btn.disabled = true;
+  setText("use-location-label", t("detectingLoc"));
+  setText("location-status", t("detectingLoc"));
+
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      lastCoords = { lat, lon };
+      try {
+        const res = await fetch("/dashboard/location", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ lat, lon }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok && body.ok && body.data && body.data.display_name) {
+          setText("location-status", `${t("locSaved")} ${body.data.display_name}`);
+        }
+      } catch (_) {}
+      if (btn) btn.disabled = false;
+      setText("use-location-label", t("useLoc"));
+      load();
+    },
+    () => {
+      if (btn) btn.disabled = false;
+      setText("use-location-label", t("useLoc"));
+      setText("location-status", t("locDenied"));
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
 function doLogout() {
   if (typeof window.logout === "function") return window.logout();          // from auth.js
   fetch("/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {}).then(() => { window.location.href = "login.html"; });
@@ -235,6 +298,8 @@ function doLogout() {
 
 function init() {
   $("logout").addEventListener("click", doLogout);
+  const locBtn = $("use-location-btn");
+  if (locBtn) locBtn.addEventListener("click", detectLocation);
   document.querySelectorAll(".lang button").forEach((b) =>
     b.addEventListener("click", () => {
       lang = b.dataset.lang;

@@ -16,7 +16,6 @@
       <span class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="#2d4a1f" d="M16 26C9 25 6 19 7 11c6 0 9 4 9 11z"/><path fill="#8cc63f" d="M16 26c7-1 10-7 9-15-6 0-9 4-9 11z"/></svg></span>CropSage</span>
       <a class="nav-link" href="index.html" id="nav-chat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.2A8 8 0 1 1 21 12z"/></svg><span id="nav-chat-label">Chat</span></a>
       <a class="nav-link" href="dashboard.html" id="nav-dash" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span id="nav-dash-label">Dashboard</span></a>
-      <a class="nav-link" href="tools.html" id="nav-tools"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span id="nav-tools-label">Tools</span></a>
       <div class="lang" role="group" aria-label="Language">
         <button type="button" data-lang="en" aria-pressed="true">English</button>
         <button type="button" data-lang="hi" aria-pressed="false">हिन्दी</button>
@@ -29,6 +28,13 @@
         <section class="dash-hero">
           <h1 id="title">Your farm dashboard</h1>
           <p class="sub" id="subtitle"></p>
+          <div style="margin:.75rem 0 0;display:flex;align-items:center;justify-content:center;gap:.65rem;flex-wrap:wrap">
+            <button type="button" id="use-location-btn" style="display:inline-flex;align-items:center;gap:.4rem;padding:.5rem .95rem;border:1px solid #2d4a1f;border-radius:999px;background:#2d4a1f;color:#fff;font:inherit;font-size:.9rem;font-weight:600;cursor:pointer">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
+              <span id="use-location-label">Use my location</span>
+            </button>
+            <span id="location-status" style="font-size:.86rem;color:#4a5a44"></span>
+          </div>
           <div class="stats" id="stats"></div>
         </section>
         <section class="card" id="weather-card"><p class="empty-note">Loading...</p></section>
