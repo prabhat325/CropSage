@@ -108,6 +108,26 @@ let lastCoords = null;                  // {lat, lon} when detected via browser 
 let selectedCrop = "Wheat";
 let userPincode = "";
 try { userPincode = localStorage.getItem("cropsage_pincode") || ""; } catch (_) {}
+let savedLocation = null;
+try {
+  const rawLoc = localStorage.getItem("cropsage_location");
+  if (rawLoc) savedLocation = JSON.parse(rawLoc);
+} catch (_) { savedLocation = null; }
+if (savedLocation && savedLocation.lat != null && savedLocation.lon != null) {
+  lastCoords = { lat: savedLocation.lat, lon: savedLocation.lon };
+}
+
+function persistLocation(loc) {
+  if (!loc) return;
+  savedLocation = {
+    state: loc.state || "",
+    district: loc.district || loc.city || "",
+    display_name: loc.display_name || "",
+    lat: loc.lat != null ? loc.lat : (lastCoords ? lastCoords.lat : null),
+    lon: loc.lon != null ? loc.lon : (lastCoords ? lastCoords.lon : null),
+  };
+  try { localStorage.setItem("cropsage_location", JSON.stringify(savedLocation)); } catch (_) {}
+}
 let activeMandi = null;
 let distReqId = 0;
 
@@ -428,12 +448,18 @@ async function load() {
     let url = "/dashboard?language=" + encodeURIComponent(lang) + "&crop=" + encodeURIComponent(selectedCrop);
     if (lastCoords) {
       url += "&lat=" + encodeURIComponent(lastCoords.lat) + "&lon=" + encodeURIComponent(lastCoords.lon);
+    } else if (savedLocation) {
+      if (savedLocation.district) url += "&location=" + encodeURIComponent(savedLocation.district);
+      if (savedLocation.state) url += "&state=" + encodeURIComponent(savedLocation.state);
     }
     const res = await fetch(url, { credentials: "same-origin" });
     if (res.status === 401) { window.location.href = "login.html"; return; }
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body.ok === false) throw new Error(body.error || t("failed"));
     model = body.data;
+    if (model && !model.location_needed && model.location && (model.location.state || model.location.district)) {
+      persistLocation(model.location);
+    }
   } catch (e) {
     isLoading = false;
     model = { weather: null, mandi: null, detections: [] };
@@ -468,8 +494,11 @@ function detectLocation() {
           body: JSON.stringify({ lat, lon }),
         });
         const body = await res.json().catch(() => ({}));
-        if (res.ok && body.ok && body.data && body.data.display_name) {
-          setText("location-status", `${t("locSaved")} ${body.data.display_name}`);
+        if (res.ok && body.ok && body.data) {
+          persistLocation({ ...body.data, lat, lon });
+          if (body.data.display_name) {
+            setText("location-status", `${t("locSaved")} ${formatLocationDisplay(body.data)}`);
+          }
         }
       } catch (_) {}
       if (btn) btn.disabled = false;
@@ -731,7 +760,8 @@ function init() {
           lastCoords = body.data.lat != null && body.data.lon != null
             ? { lat: body.data.lat, lon: body.data.lon }
             : null;
-          setText("location-status", `${t("locSaved")} ${body.data.display_name}`);
+          persistLocation(body.data);
+          setText("location-status", `${t("locSaved")} ${formatLocationDisplay(body.data)}`);
         }
       } catch (_) {}
       if (btn) btn.disabled = false;
