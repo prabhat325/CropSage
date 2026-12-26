@@ -98,6 +98,69 @@ window.INDIA_CITIES_HI = {
   "Asansol": "आसनसोल", "Durgapur": "दुर्गापुर", "Siliguri": "सिलीगुड़ी", "Darjeeling": "दार्जिलिंग",
   "Bilaspur": "बिलासपुर", "Durg": "दुर्ग", "Bhilai": "भिलाई", "Korba": "कोरबा",
   "Dhanbad": "धनबाद", "Jamshedpur": "जमशेदपुर", "Bokaro": "बोकारो", "Deoghar": "देवघर",
+  // Andhra Pradesh
+  "Anantapur": "अनंतपुर", "Chittoor": "चित्तूर", "Guntur": "गुंटूर", "Kadapa": "कडप्पा",
+  "Kakinada": "काकीनाडा", "Kurnool": "कुरनूल", "Nellore": "नेल्लोर", "Ongole": "ओंगोल",
+  "Rajahmundry": "राजमुंदरी", "Srikakulam": "श्रीकाकुलम", "Tirupati": "तिरुपति", "Vizianagaram": "विजयनगरम",
+  // Arunachal Pradesh
+  "Itanagar": "ईटानगर", "Naharlagun": "नाहरलागुन", "Pasighat": "पासीघाट",
+  "Tawang": "तवांग", "Tezu": "तेजू", "Ziro": "जीरो",
+  // Assam
+  "Dibrugarh": "डिब्रूगढ़", "Jorhat": "जोरहाट", "Nagaon": "नगांव",
+  "Silchar": "सिलचर", "Sivasagar": "शिवसागर", "Tezpur": "तेजपुर", "Tinsukia": "तिनसुकिया",
+  // Chhattisgarh
+  "Ambikapur": "अंबिकापुर", "Dhamtari": "धमतरी", "Jagdalpur": "जगदलपुर",
+  "Raigarh": "रायगढ़", "Rajnandgaon": "राजनांदगांव",
+  // Goa
+  "Mapusa": "मापुसा", "Margao": "मडगांव", "Ponda": "पोंडा", "Vasco da Gama": "वास्को द गामा",
+  // Himachal Pradesh
+  "Chamba": "चंबा", "Dharamshala": "धर्मशाला", "Hamirpur": "हमीरपुर",
+  "Kullu": "कुल्लू", "Mandi": "मंडी", "Solan": "सोलन", "Una": "ऊना",
+  // Jammu and Kashmir
+  "Anantnag": "अनंतनाग", "Baramulla": "बारामूला", "Kathua": "कठुआ",
+  "Pulwama": "पुलवामा", "Udhampur": "उधमपुर",
+  // Jharkhand
+  "Dumka": "दुमका", "Giridih": "गिरिडीह", "Hazaribagh": "हजारीबाग",
+  // Karnataka
+  "Bagalkot": "बागलकोट", "Ballari": "बेल्लारी", "Belagavi": "बेलगावी", "Bidar": "बीदर",
+  "Chikkamagaluru": "चिकमगलूर", "Davanagere": "दावणगेरे", "Dharwad": "धारवाड़",
+  "Hassan": "हासन", "Hubballi": "हुबली", "Kalaburagi": "कलबुर्गी", "Mandya": "मांड्या",
+  "Mangaluru": "मंगलुरु", "Mysuru": "मैसूरु", "Raichur": "रायचूर", "Shivamogga": "शिवमोग्गा",
+  "Tumakuru": "तुमकुरु", "Udupi": "उडुपी", "Vijayapura": "विजयपुरा",
+  // Kerala
+  "Alappuzha": "अलाप्पुझा", "Ernakulam": "एर्नाकुलम", "Idukki": "इडुक्की",
+  "Kannur": "कन्नूर", "Kasaragod": "कासरगोड", "Kollam": "कोल्लम", "Kottayam": "कोट्टायम",
+  "Kozhikode": "कोझिकोड", "Malappuram": "मलप्पुरम", "Palakkad": "पलक्कड़",
+  "Pathanamthitta": "पथनमथिट्टा", "Thrissur": "त्रिशूर", "Wayanad": "वायनाड",
+  // Manipur, Meghalaya, Mizoram, Nagaland
+  "Bishnupur": "बिष्णुपुर", "Churachandpur": "चुराचांदपुर", "Imphal": "इंफाल",
+  "Thoubal": "थौबल", "Ukhrul": "उखरुल",
+  "Cherrapunji": "चेरापूंजी", "Jowai": "जोवाई", "Shillong": "शिलांग", "Tura": "तुरा",
+  "Aizawl": "आइजोल", "Champhai": "चंफाई", "Kolasib": "कोलासिब", "Lunglei": "लुंगलेई",
+  "Dimapur": "दीमापुर", "Kohima": "कोहिमा", "Mokokchung": "मोकोकचुंग", "Tuensang": "त्वेनसांग",
+  // Odisha & Puducherry
+  "Balasore": "बालासोर", "Baripada": "बारीपदा", "Berhampur": "बरहामपुर",
+  "Bhadrak": "भद्रक", "Cuttack": "कटक", "Jharsuguda": "झारसुगुड़ा",
+  "Koraput": "कोरापुट", "Puri": "पुरी", "Rourkela": "राउरकेला", "Sambalpur": "संबलपुर",
+  "Karaikal": "कराइकल", "Mahe": "माहे", "Puducherry": "पुडुचेरी", "Yanam": "यानम",
+  // Sikkim & Tripura
+  "Gangtok": "गंगटोक", "Gyalshing": "ग्यालशिंग", "Mangan": "मंगन", "Namchi": "नामची",
+  "Agartala": "अगरतला", "Dharmanagar": "धर्मनगर", "Kailashahar": "कैलाशहर",
+  // Tamil Nadu
+  "Chengalpattu": "चेंगलपट्टू", "Cuddalore": "कुड्डालोर", "Dindigul": "डिंडीगुल",
+  "Erode": "इरोड", "Kanchipuram": "कांचीपुरम", "Kanyakumari": "कन्याकुमारी",
+  "Karur": "करूर", "Nagercoil": "नागरकोइल", "Salem": "सेलम", "Thanjavur": "तंजावुर",
+  "Thoothukudi": "तूतीकोरिन", "Tiruchirappalli": "तिरुचिरापल्ली", "Tirunelveli": "तिरुनेलवेली",
+  "Tiruppur": "तिरुपुर", "Vellore": "वेल्लोर",
+  // Telangana
+  "Adilabad": "आदिलाबाद", "Karimnagar": "करीमनगर", "Khammam": "खम्मम",
+  "Mahabubnagar": "महबूबनगर", "Nalgonda": "नलगोंडा", "Nizamabad": "निजामाबाद",
+  "Ramagundam": "रामागुंडम", "Siddipet": "सिद्दीपेट", "Warangal": "वारंगल",
+  // West Bengal
+  "Baharampur": "बहरमपुर", "Bankura": "बांकुड़ा", "Bardhaman": "बर्धमान",
+  "Cooch Behar": "कूच बिहार", "Hooghly": "हुगली", "Howrah": "हावड़ा",
+  "Jalpaiguri": "जलपाईगुड़ी", "Kharagpur": "खड़गपुर", "Malda": "मालदा",
+  "Midnapore": "मिदनापुर", "Nadia": "नदिया", "Purulia": "पुरुलिया",
 };
 
 window.INDIA_CROPS_HI = {
