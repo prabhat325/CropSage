@@ -2,8 +2,20 @@
  * Flow: Google returns an ID token -> POST /auth/google -> server sets an HTTP-only
  * session cookie -> we redirect to index.html. We never store tokens in JS. */
 
-// TODO: paste the OAuth Client ID that Trisha creates in Google Cloud Console.
-const GOOGLE_CLIENT_ID = "YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com";
+// Loaded dynamically from GET /config so it matches GOOGLE_CLIENT_ID in .env.
+let GOOGLE_CLIENT_ID = "";
+
+async function loadClientId() {
+  if (GOOGLE_CLIENT_ID) return GOOGLE_CLIENT_ID;
+  try {
+    const res = await fetch("/config", { credentials: "same-origin" });
+    if (res.ok) {
+      const data = await res.json();
+      if (data.google_client_id) GOOGLE_CLIENT_ID = data.google_client_id;
+    }
+  } catch (_) {}
+  return GOOGLE_CLIENT_ID;
+}
 
 async function handleCredential(response) {
   const errBox = document.getElementById("login-error");
@@ -25,13 +37,15 @@ async function handleCredential(response) {
   }
 }
 
-function initGoogleSignIn() {
+async function initGoogleSignIn() {
   const holder = document.getElementById("g-signin");
   if (!holder) return;                       // not on the login page
+  const clientId = await loadClientId();
+  if (!clientId || clientId.startsWith("YOUR_")) return;
   if (!window.google || !google.accounts) {  // GSI script still loading
     return setTimeout(initGoogleSignIn, 150);
   }
-  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleCredential });
+  google.accounts.id.initialize({ client_id: clientId, callback: handleCredential });
   google.accounts.id.renderButton(holder, { theme: "outline", size: "large", text: "signin_with", width: 280 });
 }
 

@@ -4,7 +4,7 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from agents.llm import get_llm_with_fallback
+from agents.llm import extract_text, get_llm_with_fallback
 from agents.state import CropState
 
 PLANNER_SYSTEM_PROMPT = """You are the Planner Agent for CropSage, an AI smart-farming assistant for Indian farmers.
@@ -26,7 +26,7 @@ Analyze the user's request and output ONLY a valid JSON object (no markdown, no 
 Available MCP tools and their exact argument schemas:
 1. detect_disease: {"image_path": "<path>"}
    - Always include this FIRST if image_path is provided.
-2. search_advisory: {"query": "<farming/treatment question>", "crop": "<crop or empty>"}
+2. search_advisory: {"crop": "<crop or empty>", "disease": "<disease or empty>", "question": "<farming/treatment question>"}
    - Include for disease treatment, pest control, fertilizer, or general crop guidance.
 3. get_forecast: {"location": "<city or district>", "days": 3}
    - Include for weather, rain, or spraying suitability questions when location is known.
@@ -61,7 +61,11 @@ def _fallback_plan(state: CropState) -> dict[str, Any]:
         tools.append(
             {
                 "tool": "search_advisory",
-                "args": {"query": state["user_query"], "crop": state.get("crop") or ""},
+                "args": {
+                    "crop": state.get("crop") or "",
+                    "disease": "",
+                    "question": state["user_query"],
+                },
             }
         )
     return {
@@ -94,7 +98,7 @@ def planner_node(state: CropState) -> dict[str, Any]:
                 HumanMessage(content=json.dumps(user_context)),
             ]
         )
-        plan = _extract_json(response.content)
+        plan = _extract_json(extract_text(response.content))
     except Exception:
         plan = _fallback_plan(state)
 

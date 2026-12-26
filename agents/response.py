@@ -14,7 +14,7 @@ Rules:
 2. If verification.confidence_warning is true, include a clear caution that the disease confidence is low and advise uploading a clearer close-up photo or consulting a local Krishi Vigyan Kendra (KVK) / agronomist.
 3. Keep the formatting clean, practical, and easy to read (short headings or bullet points, clear action steps).
 4. Never mention internal system terms like "MCP", "Verifier Agent", "tool_results", or "JSON".
-5. Respond in the same language as the user's query (default to simple English if unclear).
+5. Respond in preferred_language if specified ("hi" = Hindi, "en" = English); otherwise match the language of the user's query (default to simple English if unclear).
 """
 
 
@@ -32,6 +32,7 @@ def response_node(state: CropState) -> dict[str, Any]:
 
     payload = {
         "user_query": state.get("user_query", ""),
+        "preferred_language": state.get("language") or "auto",
         "draft_response": draft,
         "verification": verification,
         "tool_results": state.get("tool_results") or {},

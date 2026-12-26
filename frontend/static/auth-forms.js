@@ -55,7 +55,7 @@
     if (password !== confirm) return showError("signup-error", "The two passwords do not match.");
     showError("signup-error", "");
     var btn = $("signup-submit"); busy(btn, true, "Creating account...");
-    postJSON("/auth/signup", { name: name, email: email, password: password })
+    postJSON("/auth/signup", { full_name: name, name: name, email: email, password: password })
       .then(function () { window.location.href = "index.html"; })
       .catch(function (err) { showError("signup-error", err.message); busy(btn, false); });
   });

@@ -1,12 +1,14 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from backend.config import settings
 from backend.database.db import get_db
 from backend.database.models import User
 from backend.auth.google import verify_google_token
 from backend.auth.session import create_access_token
 from backend.auth.password import hash_password, verify_password
+from backend.utils.dependencies import SESSION_COOKIE_NAME
 
 from backend.schemas import (
     GoogleLoginRequest,
@@ -14,6 +16,18 @@ from backend.schemas import (
     LoginRequest,
     LoginResponse
 )
+
+
+def _set_session_cookie(response: Response, access_token: str) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=access_token,
+        httponly=True,
+        samesite="lax",
+        secure=False,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        path="/",
+    )
 
 
 router = APIRouter(
@@ -33,6 +47,7 @@ router = APIRouter(
 )
 def signup(
     request: SignupRequest,
+    response: Response,
     db: Session = Depends(get_db)
 ):
     # Check whether email is already registered
@@ -61,8 +76,9 @@ def signup(
     db.commit()
     db.refresh(new_user)
 
-    # Generate JWT token
+    # Generate JWT token and set HTTP-only session cookie
     access_token = create_access_token(new_user.id)
+    _set_session_cookie(response, access_token)
 
     return {
         "access_token": access_token,
@@ -78,6 +94,7 @@ def signup(
 @router.post("/login", response_model=LoginResponse)
 def login(
     request: LoginRequest,
+    response: Response,
     db: Session = Depends(get_db)
 ):
     # Find user using email
@@ -99,8 +116,9 @@ def login(
             detail="Invalid email or password."
         )
 
-    # Generate JWT token
+    # Generate JWT token and set HTTP-only session cookie
     access_token = create_access_token(user.id)
+    _set_session_cookie(response, access_token)
 
     return {
         "access_token": access_token,
@@ -116,6 +134,7 @@ def login(
 @router.post("/google", response_model=LoginResponse)
 def google_login(
     request: GoogleLoginRequest,
+    response: Response,
     db: Session = Depends(get_db)
 ):
     # Verify Google ID token
@@ -170,9 +189,20 @@ def google_login(
     db.refresh(user)
 
     access_token = create_access_token(user.id)
+    _set_session_cookie(response, access_token)
 
     return {
         "access_token": access_token,
         "token_type": "bearer",
         "user": user
     }
+
+
+# --------------------------------------------------
+# 4. LOGOUT
+# --------------------------------------------------
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return {"ok": True, "data": {"logged_out": True}, "error": None}

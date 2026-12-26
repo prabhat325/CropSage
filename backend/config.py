@@ -1,4 +1,5 @@
 
+from pydantic import Field, AliasChoices
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,7 +11,10 @@ class Settings(BaseSettings):
 
     GOOGLE_CLIENT_ID: str = ""
 
-    SECRET_KEY: str = "change-this-development-secret-key"
+    SECRET_KEY: str = Field(
+        default="change-this-development-secret-key",
+        validation_alias=AliasChoices("SECRET_KEY", "SESSION_SECRET"),
+    )
 
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 

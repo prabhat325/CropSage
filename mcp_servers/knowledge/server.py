@@ -1,5 +1,5 @@
 from fastmcp import FastMCP
-from agents.llm import get_llm_with_fallback
+from agents.llm import extract_text, get_llm_with_fallback
 
 mcp = FastMCP("cropsage-knowledge")
 
@@ -32,7 +32,7 @@ def _generate_advisory(crop: str = "", disease: str = "", question: str = "") ->
             "data": {
                 "passages": [
                     {
-                        "text": response.content,
+                        "text": extract_text(response.content),
                         "source": "LLM Agricultural Knowledge (Verify with local KVK/agri-expert)",
                         "crop": crop or "general",
                         "disease": disease or "general",

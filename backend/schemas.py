@@ -1,7 +1,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import AliasChoices, BaseModel, EmailStr, Field, ConfigDict
 
 
 # Google authentication request
@@ -11,7 +11,11 @@ class GoogleLoginRequest(BaseModel):
 
 # Manual signup request
 class SignupRequest(BaseModel):
-    full_name: str = Field(min_length=2, max_length=100)
+    full_name: str = Field(
+        min_length=2,
+        max_length=100,
+        validation_alias=AliasChoices("full_name", "name"),
+    )
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
 
@@ -64,10 +68,16 @@ class FarmerProfileResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-# Chat request
+# Chat request (accepts either "question" or frontend's "message")
 class ChatRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
-    language: str = Field(default="hi", max_length=10)
+    question: str = Field(
+        min_length=1,
+        max_length=2000,
+        validation_alias=AliasChoices("question", "message"),
+    )
+    language: str = Field(default="en", max_length=10)
+    crop: str | None = None
+    location: str | None = None
 
 
 # Chat response

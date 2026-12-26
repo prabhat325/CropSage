@@ -42,9 +42,19 @@ def advisory_node(state: CropState) -> dict[str, Any]:
         args = dict(step.get("args") or {})
 
         # If detect_disease already ran, enrich search_advisory with the actual detected disease
-        if tool_name == "search_advisory" and detected_disease:
-            args["query"] = f"Treatment, prevention, and dosage guidance for {detected_disease} in {detected_crop or 'crop'}"
-            if detected_crop:
+        if tool_name == "search_advisory":
+            # Normalize legacy "query" arg -> "question" expected by knowledge MCP server
+            if "query" in args and "question" not in args:
+                args["question"] = args.pop("query")
+            else:
+                args.pop("query", None)
+            if detected_disease:
+                args["disease"] = detected_disease
+                args["question"] = (
+                    f"Treatment, prevention, and dosage guidance for {detected_disease} "
+                    f"in {detected_crop or 'crop'}"
+                )
+            if detected_crop and not args.get("crop"):
                 args["crop"] = detected_crop
 
         result = call_mcp_tool_sync(tool_name, args)
@@ -72,7 +82,7 @@ def advisory_node(state: CropState) -> dict[str, Any]:
                 HumanMessage(content=json.dumps(context_payload, indent=2)),
             ]
         )
-        draft = response.content
+        draft = extract_text(response.content)
     except Exception as exc:
         draft = f"Unable to generate advisory draft right now ({exc}). Raw tool results were collected."
 
@@ -81,15 +91,3 @@ def advisory_node(state: CropState) -> dict[str, Any]:
         "tool_results": tool_results,
         "draft_response": draft,
     }
-
-def extract_text(content) -> str:
-    """Normalize LangChain AIMessage.content (str or list of blocks) into plain text."""
-    if isinstance(content, str):
-        return content.strip()
-    if isinstance(content, list):
-        parts = [
-            block.get("text", "") if isinstance(block, dict) else str(block)
-            for block in content
-        ]
-        return "\n".join(p for p in parts if p).strip()
-    return str(content).strip()

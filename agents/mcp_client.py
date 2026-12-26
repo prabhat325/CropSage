@@ -68,5 +68,13 @@ async def call_mcp_tool(tool_name: str, arguments: dict[str, Any]) -> dict[str, 
 
 
 def call_mcp_tool_sync(tool_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    """Synchronous wrapper for calling MCP tools inside standard LangGraph nodes."""
-    return asyncio.run(call_mcp_tool(tool_name, arguments))
+    """Synchronous wrapper for calling MCP tools inside standard LangGraph nodes or routes."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(call_mcp_tool(tool_name, arguments))
+
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, call_mcp_tool(tool_name, arguments)).result()

@@ -7,6 +7,7 @@ class CropState(TypedDict, total=False):
     image_path: Optional[str]
     crop: Optional[str]
     location: Optional[str]
+    language: Optional[str]
 
     # Planner output
     intent: Optional[str]
