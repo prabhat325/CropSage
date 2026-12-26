@@ -131,6 +131,71 @@ def submit_question(
     }
 
 
+@router.delete("/history")
+def clear_chat_history(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete all chat conversations belonging to the current user."""
+    try:
+        deleted = (
+            db.query(Conversation)
+            .filter(Conversation.user_id == current_user.id)
+            .delete(synchronize_session=False)
+        )
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not clear chat history.",
+        )
+
+    return {
+        "ok": True,
+        "data": {"deleted_count": deleted},
+        "error": None,
+    }
+
+
+@router.delete("/{conversation_id}")
+def delete_chat_message(
+    conversation_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Delete a single chat conversation belonging to the current user."""
+    conversation = (
+        db.query(Conversation)
+        .filter(
+            Conversation.id == conversation_id,
+            Conversation.user_id == current_user.id,
+        )
+        .first()
+    )
+    if conversation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found.",
+        )
+
+    try:
+        db.delete(conversation)
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Could not delete conversation.",
+        )
+
+    return {
+        "ok": True,
+        "data": {"deleted_id": conversation_id},
+        "error": None,
+    }
+
+
 @router.get(
     "/history",
     response_model=list[ConversationHistoryItem],

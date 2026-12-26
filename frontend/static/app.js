@@ -16,7 +16,9 @@ const LOW_CONFIDENCE = 0.70;
 
 const T = {
   en: {
-    logout: "Sign out", chat: "Chat", dashboard: "Dashboard", attach: "Add leaf photo", send: "Send", remove: "Remove",
+    logout: "Sign out", chat: "Chat", dashboard: "Dashboard", clearChat: "Clear chat",
+    clearConfirm: "Clear all your saved chat history? This cannot be undone.",
+    attach: "Add leaf photo", send: "Send", remove: "Remove",
     placeholder: "Ask about your crop, weather, or prices...",
     hint: "JPG or PNG, up to 5 MB. Press Enter to send, Shift+Enter for a new line.",
     chip: "Personalized farming",
@@ -32,7 +34,9 @@ const T = {
     failed: "Something went wrong. Please try again.", photoSent: "Leaf photo",
   },
   hi: {
-    logout: "साइन आउट", chat: "चैट", dashboard: "डैशबोर्ड", attach: "पत्ती की फोटो जोड़ें", send: "भेजें", remove: "हटाएँ",
+    logout: "साइन आउट", chat: "चैट", dashboard: "डैशबोर्ड", clearChat: "चैट साफ करें",
+    clearConfirm: "क्या आप अपनी सभी सहेजी गई चैट हटाना चाहते हैं? इसे वापस नहीं लाया जा सकता।",
+    attach: "पत्ती की फोटो जोड़ें", send: "भेजें", remove: "हटाएँ",
     placeholder: "अपनी फसल, मौसम या भाव के बारे में पूछें...",
     hint: "JPG या PNG, अधिकतम 5 MB। भेजने के लिए Enter दबाएँ।",
     chip: "व्यक्तिगत खेती",
@@ -66,7 +70,7 @@ function safeUrl(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
 function applyLang() {
   document.documentElement.lang = lang;
   const labels = {
-    "logout-label": "logout", "nav-chat-label": "chat", "nav-dash-label": "dashboard", "attach-label": "attach",
+    "logout-label": "logout", "nav-chat-label": "chat", "nav-dash-label": "dashboard", "clear-chat-label": "clearChat", "attach-label": "attach",
     "send-label": "send", "remove-file": "remove", hint: "hint", "empty-chip": "chip", "empty-title": "emptyTitle",
     "empty-text": "emptyText", "sug1-t": "sug1t", "sug1-d": "sug1d", "sug2-t": "sug2t", "sug2-d": "sug2d",
     "sug3-t": "sug3t", "sug3-d": "sug3d",
@@ -214,10 +218,26 @@ function autoGrow() {
   el.style.height = Math.min(el.scrollHeight, 140) + "px";
 }
 
+async function clearChat() {
+  if (!window.confirm(t("clearConfirm"))) return;
+  try {
+    await api("/chat/history", { method: "DELETE" });
+    const msgs = $("messages");
+    if (msgs) {
+      msgs.querySelectorAll(".msg").forEach((m) => m.remove());
+    }
+    const empty = $("empty");
+    if (empty) empty.classList.remove("hidden");
+  } catch (e) {
+    if (e.message !== "unauthorised") addBotMessage(e.message || t("failed"), { error: true });
+  }
+}
+
 /* ---------- init ---------- */
 document.addEventListener("DOMContentLoaded", () => {
   applyLang();
   $("logout").addEventListener("click", logout);               // from auth.js
+  if ($("clear-chat")) $("clear-chat").addEventListener("click", clearChat);
   $("attach").addEventListener("click", () => $("file").click());
   $("file").addEventListener("change", (e) => setFile(e.target.files[0]));
   $("remove-file").addEventListener("click", () => setFile(null));
