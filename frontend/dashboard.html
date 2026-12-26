@@ -33,8 +33,13 @@
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
               <span id="use-location-label">Use my location</span>
             </button>
-            <form id="manual-location-form" style="display:inline-flex;align-items:center;gap:.35rem">
-              <input type="text" id="manual-city" placeholder="Or type city (e.g. Gorakhpur)" style="padding:.45rem .7rem;border:1px solid #cdd8c6;border-radius:999px;background:#fff;font:inherit;font-size:.88rem;width:195px">
+            <form id="manual-location-form" style="display:inline-flex;align-items:center;gap:.35rem;flex-wrap:wrap;justify-content:center">
+              <select id="select-state" aria-label="Select state" required style="padding:.45rem .7rem;border:1px solid #cdd8c6;border-radius:999px;background:#fff;font:inherit;font-size:.88rem;min-width:155px">
+                <option value="">Select state</option>
+              </select>
+              <select id="select-city" aria-label="Select city" required disabled style="padding:.45rem .7rem;border:1px solid #cdd8c6;border-radius:999px;background:#fff;font:inherit;font-size:.88rem;min-width:155px">
+                <option value="">Select city</option>
+              </select>
               <button type="submit" id="manual-city-btn" style="padding:.45rem .85rem;border:1px solid #2d4a1f;border-radius:999px;background:#fff;color:#2d4a1f;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer">Set</button>
             </form>
             <span id="location-status" style="font-size:.86rem;color:#4a5a44;width:100%"></span>
@@ -54,6 +59,7 @@
     });
   </script>
   <script src="static/auth.js"></script>
+  <script src="static/india-locations.js"></script>
   <script src="static/dashboard.js" onerror="var f=document.createElement('script');f.src='dashboard.js';document.body.appendChild(f);"></script>
   <script>
     window.addEventListener("load", function () {

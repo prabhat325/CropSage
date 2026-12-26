@@ -217,6 +217,7 @@ function renderAll() {
   if (model && model.location && model.location.display_name) {
     setText("location-status", `${t("locSaved")} ${model.location.display_name}`);
   }
+  syncLocationDropdowns();
   const name = model && model.user && model.user.name ? ` - ${t("hello")}, ${model.user.name}` : "";
   setText("subtitle", t("subtitle") + name);
   document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
@@ -296,16 +297,62 @@ function doLogout() {
   fetch("/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {}).then(() => { window.location.href = "login.html"; });
 }
 
+function populateStates() {
+  const stateSel = $("select-state");
+  const citySel = $("select-city");
+  const data = window.INDIA_LOCATIONS || {};
+  if (!stateSel || !citySel) return;
+
+  Object.keys(data).sort().forEach((st) => {
+    const opt = document.createElement("option");
+    opt.value = st;
+    opt.textContent = st;
+    stateSel.appendChild(opt);
+  });
+
+  stateSel.addEventListener("change", () => {
+    populateCities(stateSel.value, "");
+  });
+}
+
+function populateCities(stateName, selectedCity) {
+  const citySel = $("select-city");
+  if (!citySel) return;
+  const cities = (window.INDIA_LOCATIONS || {})[stateName] || [];
+  citySel.innerHTML = '<option value="">Select city</option>';
+  cities.forEach((city) => {
+    const opt = document.createElement("option");
+    opt.value = city;
+    opt.textContent = city;
+    if (selectedCity && city.toLowerCase() === selectedCity.toLowerCase()) opt.selected = true;
+    citySel.appendChild(opt);
+  });
+  citySel.disabled = cities.length === 0;
+}
+
+function syncLocationDropdowns() {
+  if (!model || !model.location) return;
+  const stateSel = $("select-state");
+  if (!stateSel || !model.location.state) return;
+  const st = model.location.state;
+  if ((window.INDIA_LOCATIONS || {})[st]) {
+    stateSel.value = st;
+    populateCities(st, model.location.district || "");
+  }
+}
+
 function init() {
   $("logout").addEventListener("click", doLogout);
+  populateStates();
   const locBtn = $("use-location-btn");
   if (locBtn) locBtn.addEventListener("click", detectLocation);
   const manualForm = $("manual-location-form");
   if (manualForm) {
     manualForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const city = ($("manual-city").value || "").trim();
-      if (!city) return;
+      const state = ($("select-state").value || "").trim();
+      const city = ($("select-city").value || "").trim();
+      if (!state || !city) return;
       const btn = $("manual-city-btn");
       if (btn) btn.disabled = true;
       setText("location-status", t("detectingLoc"));
@@ -314,7 +361,7 @@ function init() {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ city }),
+          body: JSON.stringify({ state, city }),
         });
         const body = await res.json().catch(() => ({}));
         if (res.ok && body.ok && body.data) {
@@ -322,7 +369,6 @@ function init() {
             ? { lat: body.data.lat, lon: body.data.lon }
             : null;
           setText("location-status", `${t("locSaved")} ${body.data.display_name}`);
-          $("manual-city").value = "";
         }
       } catch (_) {}
       if (btn) btn.disabled = false;
