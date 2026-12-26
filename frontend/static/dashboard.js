@@ -300,6 +300,35 @@ function init() {
   $("logout").addEventListener("click", doLogout);
   const locBtn = $("use-location-btn");
   if (locBtn) locBtn.addEventListener("click", detectLocation);
+  const manualForm = $("manual-location-form");
+  if (manualForm) {
+    manualForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const city = ($("manual-city").value || "").trim();
+      if (!city) return;
+      const btn = $("manual-city-btn");
+      if (btn) btn.disabled = true;
+      setText("location-status", t("detectingLoc"));
+      try {
+        const res = await fetch("/dashboard/location", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ city }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok && body.ok && body.data) {
+          lastCoords = body.data.lat != null && body.data.lon != null
+            ? { lat: body.data.lat, lon: body.data.lon }
+            : null;
+          setText("location-status", `${t("locSaved")} ${body.data.display_name}`);
+          $("manual-city").value = "";
+        }
+      } catch (_) {}
+      if (btn) btn.disabled = false;
+      load();
+    });
+  }
   document.querySelectorAll(".lang button").forEach((b) =>
     b.addEventListener("click", () => {
       lang = b.dataset.lang;

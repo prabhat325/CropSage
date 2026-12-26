@@ -28,12 +28,16 @@
         <section class="dash-hero">
           <h1 id="title">Your farm dashboard</h1>
           <p class="sub" id="subtitle"></p>
-          <div style="margin:.75rem 0 0;display:flex;align-items:center;justify-content:center;gap:.65rem;flex-wrap:wrap">
+          <div style="margin:.75rem 0 0;display:flex;align-items:center;justify-content:center;gap:.55rem;flex-wrap:wrap">
             <button type="button" id="use-location-btn" style="display:inline-flex;align-items:center;gap:.4rem;padding:.5rem .95rem;border:1px solid #2d4a1f;border-radius:999px;background:#2d4a1f;color:#fff;font:inherit;font-size:.9rem;font-weight:600;cursor:pointer">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
               <span id="use-location-label">Use my location</span>
             </button>
-            <span id="location-status" style="font-size:.86rem;color:#4a5a44"></span>
+            <form id="manual-location-form" style="display:inline-flex;align-items:center;gap:.35rem">
+              <input type="text" id="manual-city" placeholder="Or type city (e.g. Gorakhpur)" style="padding:.45rem .7rem;border:1px solid #cdd8c6;border-radius:999px;background:#fff;font:inherit;font-size:.88rem;width:195px">
+              <button type="submit" id="manual-city-btn" style="padding:.45rem .85rem;border:1px solid #2d4a1f;border-radius:999px;background:#fff;color:#2d4a1f;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer">Set</button>
+            </form>
+            <span id="location-status" style="font-size:.86rem;color:#4a5a44;width:100%"></span>
           </div>
           <div class="stats" id="stats"></div>
         </section>

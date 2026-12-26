@@ -12,8 +12,10 @@ from mcp_servers.weather.client import fetch_weather_by_coords, reverse_geocode
 
 
 class LocationUpdateRequest(BaseModel):
-    lat: float
-    lon: float
+    lat: float | None = None
+    lon: float | None = None
+    city: str | None = None
+    state: str | None = None
 
 router = APIRouter(
     prefix="/dashboard",
@@ -92,11 +94,51 @@ def update_user_location(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Reverse-geocode GPS coordinates and save district/state to the farmer's profile."""
-    try:
-        geo = reverse_geocode(req.lat, req.lon)
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Could not detect location name: {exc}")
+    """Save farmer's location from either GPS coordinates (lat/lon) or manual city/state."""
+    if req.city and req.city.strip():
+        import httpx
+
+        city_query = req.city.strip()
+        state_input = (req.state or "").strip()
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                r = client.get(
+                    "https://geocoding-api.open-meteo.com/v1/search",
+                    params={"name": city_query, "count": 1, "language": "en", "format": "json"},
+                )
+                r.raise_for_status()
+                results = r.json().get("results") or []
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Could not look up city: {exc}")
+
+        if results:
+            place = results[0]
+            geo = {
+                "city": place.get("name") or city_query,
+                "district": place.get("name") or city_query,
+                "state": state_input or place.get("admin1") or "",
+                "lat": place.get("latitude"),
+                "lon": place.get("longitude"),
+            }
+            geo["display_name"] = ", ".join(p for p in [geo["city"], geo["state"]] if p)
+        else:
+            geo = {
+                "city": city_query,
+                "district": city_query,
+                "state": state_input,
+                "lat": None,
+                "lon": None,
+                "display_name": ", ".join(p for p in [city_query, state_input] if p),
+            }
+    elif req.lat is not None and req.lon is not None:
+        try:
+            geo = reverse_geocode(req.lat, req.lon)
+            geo["lat"] = req.lat
+            geo["lon"] = req.lon
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Could not detect location name: {exc}")
+    else:
+        raise HTTPException(status_code=400, detail="Provide either lat/lon or city name.")
 
     profile = (
         db.query(FarmerProfile)
@@ -118,8 +160,8 @@ def update_user_location(
     return {
         "ok": True,
         "data": {
-            "lat": req.lat,
-            "lon": req.lon,
+            "lat": geo.get("lat"),
+            "lon": geo.get("lon"),
             "city": geo["city"],
             "district": geo["district"],
             "state": geo["state"],
