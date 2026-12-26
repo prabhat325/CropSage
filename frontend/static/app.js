@@ -250,16 +250,38 @@ async function send(forcedText) {
 /* ---------- history ---------- */
 async function loadHistory() {
   try {
-    const h = await api("/history");
-    const detById = {};
-    (h.detections || []).forEach((d) => { detById[d.id] = d; });
-    const items = (h.recommendations || []).slice().reverse();   // oldest first
-    items.forEach((r) => {
-      addUserMessage(r.query === "[leaf photo]" ? t("photoSent") : r.query);
-      addBotMessage({ reply: r.response, sources: r.sources, detection: detById[r.detection_id] });
-    });
-  } catch (_) { /* empty history is fine; 401 already redirected */ }
+    const detections = await api("/detection/history");
+
+    for (const d of [...detections].reverse()) {
+      // Skip older records without a prediction
+      if (!d.crop_name || !d.disease_name ||
+          d.confidence == null) {
+        continue;
+      }
+
+      const confidence = Number(d.confidence);
+
+      if (!Number.isFinite(confidence)) {
+        continue;
+      }
+
+      addBotMessage({
+        reply: "Previous disease prediction",
+        detection: {
+          crop: d.crop_name,
+          disease: d.disease_name,
+          confidence: confidence,
+          low_confidence: confidence < LOW_CONFIDENCE
+        }
+      });
+    }
+  } catch (e) {
+    if (e.message !== "unauthorised") {
+      console.error("Could not load detection history:", e);
+    }
+  }
 }
+
 
 function autoGrow() {
   const el = $("input");
@@ -300,5 +322,5 @@ document.addEventListener("DOMContentLoaded", () => {
   ["dragleave", "drop"].forEach((ev) => chat.addEventListener(ev, (e) => { e.preventDefault(); chat.classList.remove("drag"); }));
   chat.addEventListener("drop", (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) setFile(f); });
 
-  //loadHistory();
+  loadHistory();
 });
