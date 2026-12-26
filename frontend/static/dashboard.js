@@ -65,6 +65,7 @@ try { lang = localStorage.getItem("cropsage_lang") || "en"; } catch (_) {}
 let model = null;                       // last /dashboard data
 let isLoading = true;
 let lastCoords = null;                  // {lat, lon} when detected via browser geolocation
+let selectedCrop = "Wheat";
 
 const $ = (id) => document.getElementById(id);
 const t = (k) => T[lang][k];
@@ -153,13 +154,32 @@ function renderWeather(w) {
     </div>`;
 }
 
+function cropPickerHtml() {
+  const crops = window.INDIA_CROPS || ["Wheat", "Rice", "Potato", "Tomato", "Onion"];
+  const opts = crops.map((c) => `<option value="${esc(c)}"${c === selectedCrop ? " selected" : ""}>${esc(c)}</option>`).join("");
+  return `<div style="margin:.4rem 0 .6rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
+    <label for="mandi-crop-select" style="font-size:.86rem;font-weight:600;color:#3a4a35">Crop:</label>
+    <select id="mandi-crop-select" style="padding:.35rem .65rem;border:1px solid #cdd8c6;border-radius:999px;background:#fff;font:inherit;font-size:.86rem">${opts}</select>
+  </div>`;
+}
+
+function bindCropPicker() {
+  const sel = $("mandi-crop-select");
+  if (!sel) return;
+  sel.addEventListener("change", () => {
+    selectedCrop = sel.value || "Wheat";
+    load();
+  });
+}
+
 function renderMandi(m) {
   const el = $("mandi-card");
   if (!el) return;
   const rupee = "&#8377;";
   if (!m || !(m.prices || []).length) {
     const msg = isLoading ? t("loading") : (model && model.location_needed ? t("locNeeded") : t("noMandi"));
-    el.innerHTML = `${heading(rupee, t("mandi"))}<p class="empty-note">${esc(msg)}</p>`;
+    el.innerHTML = `${heading(rupee, t("mandi"))}${cropPickerHtml()}<p class="empty-note">${esc(msg)}</p>`;
+    bindCropPicker();
     return;
   }
   const vals = m.prices.map((p) => p.price_per_quintal).filter((n) => typeof n === "number");
@@ -174,12 +194,14 @@ function renderMandi(m) {
     </tr>`).join("");
   el.innerHTML = `
     ${heading(rupee, m.commodity ? `${t("mandi")} - ${m.commodity}` : t("mandi"))}
+    ${cropPickerHtml()}
     <p class="stamp">${esc(t("updated"))}: ${fmtDate(m.as_of)}</p>
     ${staleNote(m)}
     <div class="table-wrap"><table>
       <thead><tr><th>${esc(t("market"))}</th><th>${esc(t("price"))}</th><th></th><th>${esc(t("date"))}</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`;
+  bindCropPicker();
 }
 
 function renderDetections(list) {
@@ -232,7 +254,7 @@ async function load() {
   isLoading = true;
   renderAll();
   try {
-    let url = "/dashboard?language=" + encodeURIComponent(lang);
+    let url = "/dashboard?language=" + encodeURIComponent(lang) + "&crop=" + encodeURIComponent(selectedCrop);
     if (lastCoords) {
       url += "&lat=" + encodeURIComponent(lastCoords.lat) + "&lon=" + encodeURIComponent(lastCoords.lon);
     }

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Tools &amp; Agents - CropSage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="static/logo.svg">
+  <link rel="stylesheet" href="static/app-pages.css">
+  <style>
+    .tools-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .tool-form { display: flex; flex-direction: column; gap: .6rem; margin-top: .75rem; }
+    .tool-form label { display: flex; flex-direction: column; gap: .2rem; font-size: .88rem; color: #3a4a35; font-weight: 600; }
+    .tool-form input, .tool-form select, .tool-form textarea {
+      font: inherit; padding: .5rem .65rem; border: 1px solid #cdd8c6; border-radius: 8px; background: #fff; color: #1b2817;
+    }
+    .tool-form textarea { min-height: 70px; resize: vertical; }
+    .tool-row { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+    .tool-btn {
+      align-self: flex-start; padding: .55rem 1rem; border: none; border-radius: 8px;
+      background: #2d4a1f; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+    }
+    .tool-btn:disabled { opacity: .6; cursor: not-allowed; }
+    .tool-out {
+      margin-top: .75rem; padding: .7rem .85rem; border-radius: 8px; background: #f4f7f1;
+      border: 1px solid #dde6d7; font-size: .86rem; white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto;
+    }
+    .tool-out.error { background: #fdf1ef; border-color: #f0c2ba; color: #8c261b; }
+    .tool-badge { display: inline-block; padding: .15rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 600; margin-left: .4rem; }
+    .tool-badge.ok { background: #e3f3d8; color: #2d4a1f; }
+    .tool-badge.warn { background: #fff3d6; color: #8a5a00; }
+    .catalog-list { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .6rem; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <span class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="#2d4a1f" d="M16 26C9 25 6 19 7 11c6 0 9 4 9 11z"/><path fill="#8cc63f" d="M16 26c7-1 10-7 9-15-6 0-9 4-9 11z"/></svg></span>CropSage</span>
+      <a class="nav-link" href="index.html" id="nav-chat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.2A8 8 0 1 1 21 12z"/></svg><span id="nav-chat-label">Chat</span></a>
+      <a class="nav-link" href="dashboard.html" id="nav-dash"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span id="nav-dash-label">Dashboard</span></a>
+      <a class="nav-link" href="tools.html" id="nav-tools" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span id="nav-tools-label">Tools</span></a>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="hi" aria-pressed="false">हिन्दी</button>
+      </div>
+      <button type="button" class="link-btn" id="logout"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span id="logout-label">Sign out</span></button>
+    </header>
+
+    <main class="dash">
+      <div class="dash-inner">
+        <section class="dash-hero">
+          <h1 id="tools-title">AI Agents &amp; MCP Tools</h1>
+          <p class="sub" id="tools-subtitle">Directly run every CropSage MCP server tool and AI agent node connected through the backend.</p>
+          <div class="catalog-list" id="catalog-badges"></div>
+        </section>
+
+        <!-- Full / Individual AI Agent Runner -->
+        <section class="card">
+          <h2>AI Agent Pipeline Runner <span class="tool-badge ok">agents/</span></h2>
+          <p class="stamp">Run the full 4-agent workflow (<code>run_cropsage</code>) or an individual agent node (<code>planner_node</code>, <code>advisory_node</code>, <code>verifier_node</code>, <code>response_node</code>).</p>
+          <form class="tool-form" id="form-agent">
+            <div class="tool-row">
+              <label>Agent / Step
+                <select id="agent-step">
+                  <option value="full">Full Pipeline (run_cropsage)</option>
+                  <option value="planner">Planner Agent (planner_node)</option>
+                  <option value="advisory">Advisory Agent (advisory_node)</option>
+                  <option value="verifier">Verifier Agent (verifier_node)</option>
+                  <option value="response">Response Agent (response_node)</option>
+                </select>
+              </label>
+              <label>Language
+                <select id="agent-lang">
+                  <option value="en">English (en)</option>
+                  <option value="hi">Hindi (hi)</option>
+                </select>
+              </label>
+            </div>
+            <div class="tool-row">
+              <label>Crop (optional) <input type="text" id="agent-crop" placeholder="e.g. Tomato, Wheat"></label>
+              <label>Location (optional) <input type="text" id="agent-location" placeholder="e.g. Gorakhpur"></label>
+            </div>
+            <label>Query <textarea id="agent-query" placeholder="e.g. Can I spray fungicide tomorrow in Gorakhpur?"></textarea></label>
+            <button type="submit" class="tool-btn" id="btn-agent">Run Agent</button>
+          </form>
+          <div class="tool-out hidden" id="out-agent"></div>
+        </section>
+
+        <div class="tools-grid">
+          <!-- 1. Weather MCP -->
+          <section class="card">
+            <h2>Weather Forecast <span class="tool-badge ok">get_forecast</span></h2>
+            <p class="stamp">MCP server: <code>mcp_servers.weather.server</code></p>
+            <form class="tool-form" id="form-weather">
+              <div class="tool-row">
+                <label>State <select id="wx-state" required><option value="">Select state</option></select></label>
+                <label>City <select id="wx-location" required disabled><option value="">Select city</option></select></label>
+              </div>
+              <label>Days (1-7) <input type="number" id="wx-days" value="3" min="1" max="7" required></label>
+              <button type="submit" class="tool-btn" id="btn-weather">Fetch Forecast</button>
+            </form>
+            <div class="tool-out hidden" id="out-weather"></div>
+          </section>
+
+          <!-- 2. Mandi Prices MCP -->
+          <section class="card">
+            <h2>Mandi Prices <span class="tool-badge ok">get_mandi_prices</span></h2>
+            <p class="stamp">MCP server: <code>mcp_servers.mandi.server</code></p>
+            <form class="tool-form" id="form-mandi">
+              <div class="tool-row">
+                <label>Crop <select id="mandi-crop" required></select></label>
+                <label>State <select id="mandi-state" required><option value="">Select state</option></select></label>
+              </div>
+              <label>District (optional) <select id="mandi-district" disabled><option value="">All districts</option></select></label>
+              <button type="submit" class="tool-btn" id="btn-mandi">Fetch Prices</button>
+            </form>
+            <div class="tool-out hidden" id="out-mandi"></div>
+          </section>
+
+          <!-- 3. Net Return Calculator MCP -->
+          <section class="card">
+            <h2>Net Return Estimator <span class="tool-badge ok">estimate_net_return</span></h2>
+            <p class="stamp">MCP server: <code>mcp_servers.mandi.server</code></p>
+            <form class="tool-form" id="form-return">
+              <div class="tool-row">
+                <label>Price (₹/quintal) <input type="number" step="0.01" id="ret-price" value="2400" required></label>
+                <label>Quantity (quintals) <input type="number" step="0.01" id="ret-qty" value="10" required></label>
+              </div>
+              <div class="tool-row">
+                <label>Distance (km) <input type="number" step="0.1" id="ret-dist" value="25" required></label>
+                <label>Transport Rate (₹/km) <input type="number" step="0.1" id="ret-rate" value="15" required></label>
+              </div>
+              <button type="submit" class="tool-btn" id="btn-return">Calculate Return</button>
+            </form>
+            <div class="tool-out hidden" id="out-return"></div>
+          </section>
+
+          <!-- 4. Knowledge Advisory MCP -->
+          <section class="card">
+            <h2>Knowledge Advisory <span class="tool-badge ok">search_advisory</span></h2>
+            <p class="stamp">MCP server: <code>mcp_servers.knowledge.server</code></p>
+            <form class="tool-form" id="form-advisory">
+              <div class="tool-row">
+                <label>Crop <input type="text" id="adv-crop" placeholder="e.g. Tomato"></label>
+                <label>Disease (optional) <input type="text" id="adv-disease" placeholder="e.g. Early Blight"></label>
+              </div>
+              <label>Question <textarea id="adv-question" placeholder="How do I prevent and treat this disease?" required></textarea></label>
+              <button type="submit" class="tool-btn" id="btn-advisory">Get Advisory</button>
+            </form>
+            <div class="tool-out hidden" id="out-advisory"></div>
+          </section>
+
+          <!-- 5. Disease Detection MCP -->
+          <section class="card">
+            <h2>Disease Detection <span class="tool-badge warn" id="disease-badge">detect_disease</span></h2>
+            <p class="stamp">MCP server: <code>mcp_servers.disease.server</code></p>
+            <form class="tool-form" id="form-disease">
+              <label>Leaf Photo (JPG / PNG) <input type="file" id="dis-file" accept="image/jpeg,image/png" required></label>
+              <button type="submit" class="tool-btn" id="btn-disease">Detect Disease</button>
+            </form>
+            <div class="tool-out hidden" id="out-disease"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="static/auth.js"></script>
+  <script src="static/india-locations.js"></script>
+  <script src="static/tools.js"></script>
+</body>
+</html>

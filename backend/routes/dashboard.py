@@ -174,6 +174,7 @@ def update_user_location(
 @router.get("")
 def get_dashboard(
     language: str = Query(default="en"),
+    crop: str = Query(default="Wheat"),
     lat: float | None = Query(default=None),
     lon: float | None = Query(default=None),
     location: str | None = Query(default=None),
@@ -226,7 +227,7 @@ def get_dashboard(
                 mandi_future = pool.submit(
                     call_mcp_tool_sync,
                     "get_mandi_prices",
-                    {"crop": "Wheat", "state": resolved_state, "district": resolved_district},
+                    {"crop": (crop or "Wheat").strip(), "state": resolved_state, "district": resolved_district},
                 )
 
             weather_res = wx_future.result()

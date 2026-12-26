@@ -1,3 +1,11 @@
+window.INDIA_CROPS = [
+  "Wheat", "Rice", "Paddy", "Potato", "Tomato", "Onion", "Maize", "Mustard",
+  "Sugarcane", "Cotton", "Soybean", "Groundnut", "Barley", "Bajra", "Jowar",
+  "Gram (Chana)", "Arhar (Tur)", "Moong", "Urad", "Lentil (Masur)",
+  "Garlic", "Ginger", "Green Chilli", "Peas", "Brinjal", "Cabbage", "Cauliflower",
+  "Apple", "Banana", "Mango", "Orange", "Guava",
+];
+
 /* Dependent State -> City/District dataset for Indian agriculture regions. */
 window.INDIA_LOCATIONS = {
   "Andhra Pradesh": ["Anantapur", "Chittoor", "Guntur", "Kadapa", "Kakinada", "Kurnool", "Nellore", "Ongole", "Rajahmundry", "Srikakulam", "Tirupati", "Vijayawada", "Visakhapatnam", "Vizianagaram"],
