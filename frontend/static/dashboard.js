@@ -345,17 +345,10 @@ function renderAll() {
   setText("logout-label", t("logout"));
   setText("use-location-label", t("useLoc"));
   setText("manual-city-btn", t("setBtn"));
-  const stSel = $("select-state");
-  if (stSel && stSel.options.length && stSel.options[0].value === "") {
-    stSel.options[0].textContent = t("selectState");
-  }
-  const ctSel = $("select-city");
-  if (ctSel && ctSel.options.length && ctSel.options[0].value === "") {
-    ctSel.options[0].textContent = t("selectCity");
-  }
+  refreshLocationLabels();
   setText("title", t("title"));
   if (model && model.location && model.location.display_name) {
-    setText("location-status", `${t("locSaved")} ${model.location.display_name}`);
+    setText("location-status", `${t("locSaved")} ${formatLocationDisplay(model.location)}`);
   }
   syncLocationDropdowns();
   const name = model && model.user && model.user.name ? ` - ${t("hello")}, ${model.user.name}` : "";
@@ -437,6 +430,46 @@ function doLogout() {
   fetch("/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {}).then(() => { window.location.href = "login.html"; });
 }
 
+function stateLabelName(st) {
+  if (lang === "hi" && window.INDIA_STATES_HI && window.INDIA_STATES_HI[st]) {
+    return window.INDIA_STATES_HI[st];
+  }
+  return st;
+}
+
+function cityLabelName(city) {
+  if (lang === "hi" && window.INDIA_CITIES_HI && window.INDIA_CITIES_HI[city]) {
+    return window.INDIA_CITIES_HI[city];
+  }
+  return city;
+}
+
+function formatLocationDisplay(loc) {
+  if (!loc) return "";
+  if (lang === "hi") {
+    const parts = [];
+    if (loc.district) parts.push(cityLabelName(loc.district));
+    if (loc.state) parts.push(stateLabelName(loc.state));
+    if (parts.length) return parts.join(", ");
+  }
+  return loc.display_name || "";
+}
+
+function refreshLocationLabels() {
+  const stSel = $("select-state");
+  if (stSel) {
+    Array.from(stSel.options).forEach((opt) => {
+      opt.textContent = opt.value ? stateLabelName(opt.value) : t("selectState");
+    });
+  }
+  const ctSel = $("select-city");
+  if (ctSel) {
+    Array.from(ctSel.options).forEach((opt) => {
+      opt.textContent = opt.value ? cityLabelName(opt.value) : t("selectCity");
+    });
+  }
+}
+
 function populateStates() {
   const stateSel = $("select-state");
   const citySel = $("select-city");
@@ -446,7 +479,7 @@ function populateStates() {
   Object.keys(data).sort().forEach((st) => {
     const opt = document.createElement("option");
     opt.value = st;
-    opt.textContent = st;
+    opt.textContent = stateLabelName(st);
     stateSel.appendChild(opt);
   });
 
@@ -463,7 +496,7 @@ function populateCities(stateName, selectedCity) {
   cities.forEach((city) => {
     const opt = document.createElement("option");
     opt.value = city;
-    opt.textContent = city;
+    opt.textContent = cityLabelName(city);
     if (selectedCity && city.toLowerCase() === selectedCity.toLowerCase()) opt.selected = true;
     citySel.appendChild(opt);
   });
