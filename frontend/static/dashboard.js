@@ -27,6 +27,7 @@ const T = {
     noWeather: "Weather is not available right now. Please try again later.",
     noMandi: "Mandi prices are not available right now. Please try again later.",
     noDet: "No leaf photos checked yet. Upload one in the chat to see it here.",
+    loading: "Loading...",
     failed: "Could not load the dashboard. Please try again.",
     statBest: "Best wheat price", statRain: "Rain chance today", statChecks: "Leaf checks", statLow: "low confidence",
   },
@@ -41,6 +42,7 @@ const T = {
     noWeather: "अभी मौसम की जानकारी उपलब्ध नहीं है। कृपया बाद में कोशिश करें।",
     noMandi: "अभी मंडी भाव उपलब्ध नहीं हैं। कृपया बाद में कोशिश करें।",
     noDet: "अभी तक कोई पत्ती की फोटो नहीं जाँची गई। चैट में फोटो भेजें।",
+    loading: "लोड हो रहा है...",
     failed: "डैशबोर्ड लोड नहीं हो सका। कृपया दोबारा कोशिश करें।",
     statBest: "गेहूँ का सबसे अच्छा भाव", statRain: "आज बारिश की संभावना", statChecks: "पत्ती की जाँचें", statLow: "कम भरोसा",
   },
@@ -49,6 +51,7 @@ const T = {
 let lang = "en";
 try { lang = localStorage.getItem("cropsage_lang") || "en"; } catch (_) {}
 let model = null;                       // last /dashboard data
+let isLoading = true;
 
 const $ = (id) => document.getElementById(id);
 const t = (k) => T[lang][k];
@@ -115,7 +118,7 @@ function renderWeather(w) {
   if (!el) return;
   const title = w && w.location ? `${t("weather")} - ${w.location}` : t("weather");
   if (!w || !(w.forecast || []).length) {
-    el.innerHTML = `${heading(ICON_CLOUD, t("weather"))}<p class="empty-note">${esc(t("noWeather"))}</p>`;
+    el.innerHTML = `${heading(ICON_CLOUD, t("weather"))}<p class="empty-note">${esc(isLoading ? t("loading") : t("noWeather"))}</p>`;
     return;
   }
   const days = w.forecast.map((f) => `
@@ -141,7 +144,7 @@ function renderMandi(m) {
   if (!el) return;
   const rupee = "&#8377;";
   if (!m || !(m.prices || []).length) {
-    el.innerHTML = `${heading(rupee, t("mandi"))}<p class="empty-note">${esc(t("noMandi"))}</p>`;
+    el.innerHTML = `${heading(rupee, t("mandi"))}<p class="empty-note">${esc(isLoading ? t("loading") : t("noMandi"))}</p>`;
     return;
   }
   const vals = m.prices.map((p) => p.price_per_quintal).filter((n) => typeof n === "number");
@@ -168,7 +171,7 @@ function renderDetections(list) {
   const el = $("detections-card");
   if (!el) return;
   if (!list || !list.length) {
-    el.innerHTML = `${heading(ICON_LEAF, t("detections"))}<p class="empty-note">${esc(t("noDet"))}</p>`;
+    el.innerHTML = `${heading(ICON_LEAF, t("detections"))}<p class="empty-note">${esc(isLoading ? t("loading") : t("noDet"))}</p>`;
     return;
   }
   const rows = list.map((d) => {
@@ -206,6 +209,8 @@ function renderAll() {
 
 /* ---------- data ---------- */
 async function load() {
+  isLoading = true;
+  renderAll();
   try {
     const res = await fetch("/dashboard?language=" + encodeURIComponent(lang), { credentials: "same-origin" });
     if (res.status === 401) { window.location.href = "login.html"; return; }
@@ -213,11 +218,13 @@ async function load() {
     if (!res.ok || body.ok === false) throw new Error(body.error || t("failed"));
     model = body.data;
   } catch (e) {
+    isLoading = false;
     model = { weather: null, mandi: null, detections: [] };
     renderAll();
     setText("subtitle", e.message || t("failed"));
     return;
   }
+  isLoading = false;
   renderAll();
 }
 
@@ -227,7 +234,6 @@ function doLogout() {
 }
 
 function init() {
-  renderAll();
   $("logout").addEventListener("click", doLogout);
   document.querySelectorAll(".lang button").forEach((b) =>
     b.addEventListener("click", () => {

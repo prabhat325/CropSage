@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -94,11 +96,15 @@ def get_dashboard(
     state = (profile.state if profile and profile.state else None) or "Uttar Pradesh"
     district = (profile.district if profile and profile.district else "")
 
-    weather_res = call_mcp_tool_sync("get_forecast", {"location": location, "days": 3})
-    mandi_res = call_mcp_tool_sync(
-        "get_mandi_prices",
-        {"crop": "Wheat", "state": state, "district": district},
-    )
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        wx_future = pool.submit(call_mcp_tool_sync, "get_forecast", {"location": location, "days": 3})
+        mandi_future = pool.submit(
+            call_mcp_tool_sync,
+            "get_mandi_prices",
+            {"crop": "Wheat", "state": state, "district": district},
+        )
+        weather_res = wx_future.result()
+        mandi_res = mandi_future.result()
 
     detections = (
         db.query(Detection)
