@@ -206,6 +206,11 @@ function bindCropPicker() {
 }
 
 async function loadMandiOnly() {
+  if (!hasActiveLocation()) {
+    mandiLoading = false;
+    renderMandi(null);
+    return;
+  }
   const reqId = ++mandiReqId;
   mandiLoading = true;
   renderMandi(null);
@@ -236,19 +241,35 @@ async function loadMandiOnly() {
   }
 }
 
+function hasActiveLocation() {
+  return Boolean(
+    model &&
+    !model.location_needed &&
+    model.location &&
+    (model.location.state || model.location.district)
+  );
+}
+
 function renderMandi(m) {
   const el = $("mandi-card");
   if (!el) return;
   ensureSkeletonStyles();
   const rupee = "&#8377;";
-  if (isLoading || mandiLoading) {
+  if (isLoading) {
+    el.innerHTML = `${heading(rupee, t("mandi"))}${mandiSkeletonHtml()}`;
+    return;
+  }
+  if (!hasActiveLocation()) {
+    el.innerHTML = `${heading(rupee, t("mandi"))}<p class="empty-note">${esc(t("locNeeded"))}</p>`;
+    return;
+  }
+  if (mandiLoading) {
     el.innerHTML = `${heading(rupee, `${t("mandi")} - ${selectedCrop}`)}${cropPickerHtml()}${mandiSkeletonHtml()}`;
     bindCropPicker();
     return;
   }
   if (!m || !(m.prices || []).length) {
-    const msg = model && model.location_needed ? t("locNeeded") : t("noMandi");
-    el.innerHTML = `${heading(rupee, `${t("mandi")} - ${selectedCrop}`)}${cropPickerHtml()}<p class="empty-note">${esc(msg)}</p>`;
+    el.innerHTML = `${heading(rupee, `${t("mandi")} - ${selectedCrop}`)}${cropPickerHtml()}<p class="empty-note">${esc(t("noMandi"))}</p>`;
     bindCropPicker();
     return;
   }
