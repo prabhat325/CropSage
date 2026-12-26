@@ -17,17 +17,20 @@ window.__dashboardLoaded = true;            // lets dashboard.html tell if this 
 
 const T = {
   en: {
-    chat: "Chat", dashboard: "Dashboard", logout: "Sign out",
+    chat: "Chat", dashboard: "Dashboard", tools: "Tools", logout: "Sign out",
     title: "Your farm dashboard", hello: "Welcome", subtitle: "Weather, mandi prices and your past leaf checks in one place.",
     weather: "Weather forecast", mandi: "Mandi prices", detections: "Past detections",
     updated: "Updated", saved: "Showing saved data from", rain: "Rain", wind: "Wind",
-    spray: "Spraying:", irrigation: "Irrigation:",
+    spray: "Spraying:", irrigation: "Irrigation:", cropLabel: "Crop:",
     market: "Market", price: "Price (Rs/quintal)", date: "Price date", best: "Best price",
     crop: "Crop", disease: "Disease", confidence: "Confidence", checked: "Checked", low: "Low confidence",
     noWeather: "Weather is not available right now. Please try again later.",
     noMandi: "Mandi prices are not available right now. Please try again later.",
     noDet: "No leaf photos checked yet. Upload one in the chat to see it here.",
     useLoc: "Use my location",
+    setBtn: "Set",
+    selectState: "Select state",
+    selectCity: "Select city",
     detectingLoc: "Detecting location...",
     locNeeded: "Click 'Use my location' above to see weather and mandi prices for your area.",
     locDenied: "Location permission was denied. Please allow location access in your browser.",
@@ -38,17 +41,20 @@ const T = {
     statBest: "Best wheat price", statRain: "Rain chance today", statChecks: "Leaf checks", statLow: "low confidence",
   },
   hi: {
-    chat: "चैट", dashboard: "डैशबोर्ड", logout: "साइन आउट",
+    chat: "चैट", dashboard: "डैशबोर्ड", tools: "टूल्स", logout: "साइन आउट",
     title: "आपका खेत डैशबोर्ड", hello: "स्वागत है", subtitle: "मौसम, मंडी भाव और आपकी पुरानी पत्ती जाँचें, एक जगह।",
     weather: "मौसम का पूर्वानुमान", mandi: "मंडी भाव", detections: "पिछली जाँचें",
     updated: "अपडेट", saved: "सहेजा हुआ डेटा, तारीख", rain: "बारिश", wind: "हवा",
-    spray: "छिड़काव:", irrigation: "सिंचाई:",
+    spray: "छिड़काव:", irrigation: "सिंचाई:", cropLabel: "फसल:",
     market: "मंडी", price: "भाव (₹/क्विंटल)", date: "भाव की तारीख", best: "सबसे अच्छा भाव",
     crop: "फसल", disease: "रोग", confidence: "भरोसा", checked: "जाँच की तारीख", low: "भरोसा कम",
     noWeather: "अभी मौसम की जानकारी उपलब्ध नहीं है। कृपया बाद में कोशिश करें।",
     noMandi: "अभी मंडी भाव उपलब्ध नहीं हैं। कृपया बाद में कोशिश करें।",
     noDet: "अभी तक कोई पत्ती की फोटो नहीं जाँची गई। चैट में फोटो भेजें।",
     useLoc: "मेरा स्थान पहचानें",
+    setBtn: "सेट करें",
+    selectState: "राज्य चुनें",
+    selectCity: "शहर चुनें",
     detectingLoc: "स्थान पहचाना जा रहा है...",
     locNeeded: "अपने क्षेत्र का मौसम और मंडी भाव देखने के लिए ऊपर 'मेरा स्थान पहचानें' बटन दबाएँ।",
     locDenied: "स्थान की अनुमति अस्वीकार की गई। कृपया ब्राउज़र में लोकेशन चालू करें।",
@@ -123,9 +129,10 @@ function renderStats(m) {
   const today = ((m.weather || {}).forecast || [])[0];
   const dets = m.detections || [];
   const low = dets.filter((d) => d.low_confidence).length;
+  const cropDisp = cropLabelName(selectedCrop);
   const bestLabel = lang === "hi"
-    ? `${selectedCrop} का सबसे अच्छा भाव`
-    : `Best ${selectedCrop.toLowerCase()} price`;
+    ? `${cropDisp} का सबसे अच्छा भाव`
+    : `Best ${cropDisp.toLowerCase()} price`;
   el.innerHTML =
     statTile("&#8377;", mandiLoading ? "..." : (best ? money(best.price_per_quintal) : "-"), best && !mandiLoading ? `${esc(bestLabel)} - ${esc(best.market)}` : esc(bestLabel)) +
     statTile(ICON_DROP_FILL, today ? `${esc(today.rain_chance)}%` : "-", esc(t("statRain"))) +
@@ -187,11 +194,18 @@ function mandiSkeletonHtml() {
   </div>`;
 }
 
+function cropLabelName(crop) {
+  if (lang === "hi" && window.INDIA_CROPS_HI && window.INDIA_CROPS_HI[crop]) {
+    return window.INDIA_CROPS_HI[crop];
+  }
+  return crop;
+}
+
 function cropPickerHtml() {
   const crops = window.INDIA_CROPS || ["Wheat", "Rice", "Potato", "Tomato", "Onion"];
-  const opts = crops.map((c) => `<option value="${esc(c)}"${c === selectedCrop ? " selected" : ""}>${esc(c)}</option>`).join("");
+  const opts = crops.map((c) => `<option value="${esc(c)}"${c === selectedCrop ? " selected" : ""}>${esc(cropLabelName(c))}</option>`).join("");
   return `<div style="margin:.4rem 0 .6rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
-    <label for="mandi-crop-select" style="font-size:.86rem;font-weight:600;color:#3a4a35">Crop:</label>
+    <label for="mandi-crop-select" style="font-size:.86rem;font-weight:600;color:#3a4a35">${esc(t("cropLabel"))}</label>
     <select id="mandi-crop-select" style="padding:.35rem .65rem;border:1px solid #cdd8c6;border-radius:999px;background:#fff;font:inherit;font-size:.86rem"${mandiLoading ? " disabled" : ""}>${opts}</select>
   </div>`;
 }
@@ -287,7 +301,7 @@ function renderMandi(m) {
     </tr>`;
   }).join("");
   el.innerHTML = `
-    ${heading(rupee, m.commodity ? `${t("mandi")} - ${m.commodity}` : t("mandi"))}
+    ${heading(rupee, m.commodity ? `${t("mandi")} - ${cropLabelName(m.commodity)}` : t("mandi"))}
     ${cropPickerHtml()}
     <p class="stamp">${esc(t("updated"))}: ${fmtDate(m.as_of)}</p>
     ${staleNote(m)}
@@ -327,8 +341,18 @@ function renderAll() {
   document.documentElement.lang = lang;
   setText("nav-chat-label", t("chat"));
   setText("nav-dash-label", t("dashboard"));
+  setText("nav-tools-label", t("tools"));
   setText("logout-label", t("logout"));
   setText("use-location-label", t("useLoc"));
+  setText("manual-city-btn", t("setBtn"));
+  const stSel = $("select-state");
+  if (stSel && stSel.options.length && stSel.options[0].value === "") {
+    stSel.options[0].textContent = t("selectState");
+  }
+  const ctSel = $("select-city");
+  if (ctSel && ctSel.options.length && ctSel.options[0].value === "") {
+    ctSel.options[0].textContent = t("selectCity");
+  }
   setText("title", t("title"));
   if (model && model.location && model.location.display_name) {
     setText("location-status", `${t("locSaved")} ${model.location.display_name}`);
@@ -435,7 +459,7 @@ function populateCities(stateName, selectedCity) {
   const citySel = $("select-city");
   if (!citySel) return;
   const cities = (window.INDIA_LOCATIONS || {})[stateName] || [];
-  citySel.innerHTML = '<option value="">Select city</option>';
+  citySel.innerHTML = `<option value="">${esc(t("selectCity"))}</option>`;
   cities.forEach((city) => {
     const opt = document.createElement("option");
     opt.value = city;

@@ -23,7 +23,21 @@ router = APIRouter(
 )
 
 
-def _format_weather_for_ui(weather_res: dict) -> dict | None:
+def _translate_spray_advice(advice: str | None, language: str) -> str | None:
+    if not advice or language != "hi":
+        return advice
+    mapping = {
+        "Suitable for spraying (prefer early morning or late afternoon).":
+            "छिड़काव के लिए उपयुक्त (सुबह जल्दी या देर दोपहर को करें)।",
+        "Not suitable for spraying (high chance of rain).":
+            "छिड़काव के लिए उपयुक्त नहीं (बारिश की अधिक संभावना है)।",
+        "Not suitable for spraying (high wind may cause drift).":
+            "छिड़काव के लिए उपयुक्त नहीं (तेज़ हवा के कारण दवा उड़ सकती है)।",
+    }
+    return mapping.get(advice, advice)
+
+
+def _format_weather_for_ui(weather_res: dict, language: str = "en") -> dict | None:
     if not weather_res or not weather_res.get("ok") or not weather_res.get("data"):
         return None
     w = weather_res["data"]
@@ -31,7 +45,7 @@ def _format_weather_for_ui(weather_res: dict) -> dict | None:
     spray_advice = None
     for idx, f in enumerate(w.get("forecast") or []):
         if idx == 0:
-            spray_advice = f.get("spraying_advice")
+            spray_advice = _translate_spray_advice(f.get("spraying_advice"), language)
         forecast_items.append(
             {
                 "date": f.get("date"),
@@ -44,10 +58,18 @@ def _format_weather_for_ui(weather_res: dict) -> dict | None:
     irrigation_advice = None
     if forecast_items:
         rain0 = forecast_items[0].get("rain_chance") or 0
-        if rain0 >= 50:
-            irrigation_advice = "Rain is likely today. Consider delaying irrigation."
+        if language == "hi":
+            irrigation_advice = (
+                "आज बारिश की संभावना है। सिंचाई टालने पर विचार करें।"
+                if rain0 >= 50
+                else "आज बारिश की संभावना कम है। मिट्टी की नमी के अनुसार सिंचाई करें।"
+            )
         else:
-            irrigation_advice = "Low rain chance today. Irrigate as needed based on soil moisture."
+            irrigation_advice = (
+                "Rain is likely today. Consider delaying irrigation."
+                if rain0 >= 50
+                else "Low rain chance today. Irrigate as needed based on soil moisture."
+            )
 
     fetched_at = w.get("fetched_at") or ""
     as_of = fetched_at[:10] if len(fetched_at) >= 10 else fetched_at
@@ -309,7 +331,7 @@ def get_dashboard(
                 "state": resolved_state or None,
                 "display_name": resolved_display or (", ".join(p for p in [resolved_district, resolved_state] if p) or None),
             },
-            "weather": _format_weather_for_ui(weather_res),
+            "weather": _format_weather_for_ui(weather_res, language=language),
             "mandi": _format_mandi_for_ui(mandi_res),
             "detections": detection_list,
         },
