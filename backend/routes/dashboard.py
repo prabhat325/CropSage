@@ -171,6 +171,40 @@ def update_user_location(
     }
 
 
+@router.get("/mandi")
+def get_dashboard_mandi(
+    crop: str = Query(default="Wheat"),
+    state: str | None = Query(default=None),
+    district: str | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Fetch only mandi prices for the selected crop and user's location."""
+    profile = (
+        db.query(FarmerProfile)
+        .filter(FarmerProfile.user_id == current_user.id)
+        .first()
+    )
+    resolved_district = (district if district is not None else (profile.district if profile else "") or "").strip()
+    resolved_state = (state if state is not None else (profile.state if profile else "") or "").strip()
+    if not resolved_state:
+        return {
+            "ok": True,
+            "data": {"location_needed": True, "mandi": None},
+            "error": None,
+        }
+
+    mandi_res = call_mcp_tool_sync(
+        "get_mandi_prices",
+        {"crop": (crop or "Wheat").strip(), "state": resolved_state, "district": resolved_district},
+    )
+    return {
+        "ok": True,
+        "data": {"location_needed": False, "mandi": _format_mandi_for_ui(mandi_res)},
+        "error": None,
+    }
+
+
 @router.get("")
 def get_dashboard(
     language: str = Query(default="en"),

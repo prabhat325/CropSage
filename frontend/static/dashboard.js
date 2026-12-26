@@ -64,6 +64,8 @@ let lang = "en";
 try { lang = localStorage.getItem("cropsage_lang") || "en"; } catch (_) {}
 let model = null;                       // last /dashboard data
 let isLoading = true;
+let mandiLoading = false;
+let mandiReqId = 0;
 let lastCoords = null;                  // {lat, lon} when detected via browser geolocation
 let selectedCrop = "Wheat";
 
@@ -117,12 +119,15 @@ function renderStats(m) {
   if (!el) return;
   if (!m) { el.innerHTML = ""; return; }
   const mandi = m.mandi || {};
-  const best = (mandi.prices || []).find((p) => p.market === mandi.best_market);
+  const best = (mandi.prices || [])[0];
   const today = ((m.weather || {}).forecast || [])[0];
   const dets = m.detections || [];
   const low = dets.filter((d) => d.low_confidence).length;
+  const bestLabel = lang === "hi"
+    ? `${selectedCrop} का सबसे अच्छा भाव`
+    : `Best ${selectedCrop.toLowerCase()} price`;
   el.innerHTML =
-    statTile("&#8377;", best ? money(best.price_per_quintal) : "-", best ? `${esc(t("statBest"))} - ${esc(best.market)}` : esc(t("statBest"))) +
+    statTile("&#8377;", mandiLoading ? "..." : (best ? money(best.price_per_quintal) : "-"), best && !mandiLoading ? `${esc(bestLabel)} - ${esc(best.market)}` : esc(bestLabel)) +
     statTile(ICON_DROP_FILL, today ? `${esc(today.rain_chance)}%` : "-", esc(t("statRain"))) +
     statTile(ICON_LEAF_FILL, String(dets.length), low ? `${esc(t("statChecks"))} (${low} ${esc(t("statLow"))})` : esc(t("statChecks")));
 }
@@ -154,12 +159,40 @@ function renderWeather(w) {
     </div>`;
 }
 
+function ensureSkeletonStyles() {
+  if (document.getElementById("cropsage-skeleton-css")) return;
+  const style = document.createElement("style");
+  style.id = "cropsage-skeleton-css";
+  style.textContent = `
+    @keyframes csShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .cs-skel {
+      display: block; height: 14px; border-radius: 7px; margin: 10px 0;
+      background: linear-gradient(90deg, #edf2e8 25%, #e1ead9 50%, #edf2e8 75%);
+      background-size: 200% 100%; animation: csShimmer 1.3s ease-in-out infinite;
+    }
+    .cs-skel.sm { width: 42%; height: 12px; }
+    .cs-skel.md { width: 70%; }
+    .cs-skel.lg { width: 100%; height: 34px; border-radius: 10px; }
+  `;
+  document.head.appendChild(style);
+}
+
+function mandiSkeletonHtml() {
+  return `<div aria-busy="true" aria-label="Loading mandi prices">
+    <span class="cs-skel sm"></span>
+    <span class="cs-skel lg"></span>
+    <span class="cs-skel lg"></span>
+    <span class="cs-skel lg"></span>
+    <span class="cs-skel lg"></span>
+  </div>`;
+}
+
 function cropPickerHtml() {
   const crops = window.INDIA_CROPS || ["Wheat", "Rice", "Potato", "Tomato", "Onion"];
   const opts = crops.map((c) => `<option value="${esc(c)}"${c === selectedCrop ? " selected" : ""}>${esc(c)}</option>`).join("");
   return `<div style="margin:.4rem 0 .6rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
     <label for="mandi-crop-select" style="font-size:.86rem;font-weight:600;color:#3a4a35">Crop:</label>
-    <select id="mandi-crop-select" style="padding:.35rem .65rem;border:1px solid #cdd8c6;border-radius:999px;background:#fff;font:inherit;font-size:.86rem">${opts}</select>
+    <select id="mandi-crop-select" style="padding:.35rem .65rem;border:1px solid #cdd8c6;border-radius:999px;background:#fff;font:inherit;font-size:.86rem"${mandiLoading ? " disabled" : ""}>${opts}</select>
   </div>`;
 }
 
@@ -168,30 +201,70 @@ function bindCropPicker() {
   if (!sel) return;
   sel.addEventListener("change", () => {
     selectedCrop = sel.value || "Wheat";
-    load();
+    loadMandiOnly();
   });
+}
+
+async function loadMandiOnly() {
+  const reqId = ++mandiReqId;
+  mandiLoading = true;
+  renderMandi(null);
+
+  try {
+    let url = "/dashboard/mandi?crop=" + encodeURIComponent(selectedCrop);
+    if (model && model.location) {
+      if (model.location.state) url += "&state=" + encodeURIComponent(model.location.state);
+      if (model.location.district) url += "&district=" + encodeURIComponent(model.location.district);
+    }
+    const res = await fetch(url, { credentials: "same-origin" });
+    if (res.status === 401) { window.location.href = "login.html"; return; }
+    const body = await res.json().catch(() => ({}));
+    if (reqId !== mandiReqId) return; // stale response from an earlier crop selection
+    if (!res.ok || body.ok === false) throw new Error(body.error || t("failed"));
+    if (!model) model = { weather: null, mandi: null, detections: [] };
+    model.mandi = body.data ? body.data.mandi : null;
+    model.location_needed = body.data ? !!body.data.location_needed : model.location_needed;
+  } catch (_) {
+    if (reqId !== mandiReqId) return;
+    if (model) model.mandi = null;
+  } finally {
+    if (reqId === mandiReqId) {
+      mandiLoading = false;
+      renderStats(model);
+      renderMandi(model && model.mandi);
+    }
+  }
 }
 
 function renderMandi(m) {
   const el = $("mandi-card");
   if (!el) return;
+  ensureSkeletonStyles();
   const rupee = "&#8377;";
+  if (isLoading || mandiLoading) {
+    el.innerHTML = `${heading(rupee, `${t("mandi")} - ${selectedCrop}`)}${cropPickerHtml()}${mandiSkeletonHtml()}`;
+    bindCropPicker();
+    return;
+  }
   if (!m || !(m.prices || []).length) {
-    const msg = isLoading ? t("loading") : (model && model.location_needed ? t("locNeeded") : t("noMandi"));
-    el.innerHTML = `${heading(rupee, t("mandi"))}${cropPickerHtml()}<p class="empty-note">${esc(msg)}</p>`;
+    const msg = model && model.location_needed ? t("locNeeded") : t("noMandi");
+    el.innerHTML = `${heading(rupee, `${t("mandi")} - ${selectedCrop}`)}${cropPickerHtml()}<p class="empty-note">${esc(msg)}</p>`;
     bindCropPicker();
     return;
   }
   const vals = m.prices.map((p) => p.price_per_quintal).filter((n) => typeof n === "number");
   const max = Math.max(...vals), min = Math.min(...vals);
   const pct = (v) => (vals.length > 1 && max > min ? 35 + 65 * ((v - min) / (max - min)) : 100);
-  const rows = m.prices.map((p) => `
-    <tr class="${p.market === m.best_market ? "best" : ""}">
-      <td>${esc(p.market)}${p.market === m.best_market ? ` <span class="pill">${esc(t("best"))}</span>` : ""}</td>
+  const rows = m.prices.map((p, idx) => {
+    const isBest = idx === 0 && p.market === m.best_market;
+    return `
+    <tr class="${isBest ? "best" : ""}">
+      <td>${esc(p.market)}${isBest ? ` <span class="pill">${esc(t("best"))}</span>` : ""}</td>
       <td>${money(p.price_per_quintal)}</td>
       <td class="barcell"><span class="bar" style="width:${pct(p.price_per_quintal).toFixed(0)}%"></span></td>
       <td>${fmtDate(p.date)}</td>
-    </tr>`).join("");
+    </tr>`;
+  }).join("");
   el.innerHTML = `
     ${heading(rupee, m.commodity ? `${t("mandi")} - ${m.commodity}` : t("mandi"))}
     ${cropPickerHtml()}
