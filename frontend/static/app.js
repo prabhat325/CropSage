@@ -110,27 +110,11 @@ function sourcesHtml(list) {
     `</div>`;
 }
 
-function agentMetaHtml(data) {
-  if (!data || (!data.intent && data.verified === undefined && !data.tool_results)) return "";
-  const tools = Object.keys(data.tool_results || {});
-  const parts = [];
-  if (data.intent) parts.push(`Intent: ${esc(data.intent)}`);
-  if (tools.length) parts.push(`Tools: ${esc(tools.join(", "))}`);
-  if (data.verified === true) parts.push("Verified ✓");
-  else if (data.verified === false) parts.push("Unverified");
-  if (data.confidence_warning) parts.push("Low confidence warning");
-  return parts.length
-    ? `<div class="stamp" style="margin-top:.5rem;font-size:.78rem;opacity:.85">${parts.join(" · ")}</div>`
-    : "";
-}
-
 function addBotMessage(data, { error = false } = {}) {
   hideEmpty();
   const div = document.createElement("div");
   div.className = "msg bot" + (error ? " error" : "");
-  div.innerHTML = error
-    ? esc(data)
-    : detectionHtml(data.detection) + esc(data.reply) + sourcesHtml(data.sources) + agentMetaHtml(data);
+  div.innerHTML = error ? esc(data) : detectionHtml(data.detection) + esc(data.reply) + sourcesHtml(data.sources);
   $("messages").appendChild(div);
   scrollDown();
   return div;

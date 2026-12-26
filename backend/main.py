@@ -12,7 +12,6 @@ from backend.routes.chat import history_router, router as chat_router
 from backend.routes.dashboard import router as dashboard_router
 from backend.routes.detection import router as detection_router, upload_router
 from backend.routes.profile import router as profile_router
-from backend.routes.tools import router as tools_router
 from backend.routes.voice import router as voice_router
 
 FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
@@ -54,7 +53,6 @@ app.include_router(upload_router)
 app.include_router(chat_router)
 app.include_router(history_router)
 app.include_router(dashboard_router)
-app.include_router(tools_router)
 app.include_router(voice_router)
 
 # Static assets
@@ -98,8 +96,3 @@ def serve_signup():
 @app.get("/dashboard.html")
 def serve_dashboard():
     return FileResponse(FRONTEND_DIR / "dashboard.html")
-
-
-@app.get("/tools.html")
-def serve_tools():
-    return FileResponse(FRONTEND_DIR / "tools.html")
