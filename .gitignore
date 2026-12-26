@@ -65,7 +65,8 @@ data/cache/
 *.db
 *.sqlite
 
-# Model weights
+# Model weights (keep production ONNX model tracked for team)
 ml/models/*.pt
 ml/models/*.pth
 ml/models/*.onnx
+!ml/models/best_model.onnx
