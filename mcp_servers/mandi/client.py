@@ -35,6 +35,16 @@ def _normalize_record(r: dict, crop: str, state: str, district: str) -> dict:
     }
 
 
+def _matches_district(record: dict, target_district: str) -> bool:
+    """Return True if a mandi record belongs to the requested city/district."""
+    target = target_district.strip().lower()
+    if not target:
+        return True
+    rec_dist = (record.get("district") or "").strip().lower()
+    rec_mandi = (record.get("mandi") or "").strip().lower()
+    return rec_dist == target or target in rec_dist or target in rec_mandi
+
+
 def _fetch_from_data_gov(crop: str, state: str, district: str, limit: int) -> list[dict]:
     api_key = os.getenv("DATA_GOV_API_KEY")
     if not api_key:
@@ -55,7 +65,10 @@ def _fetch_from_data_gov(crop: str, state: str, district: str, limit: int) -> li
         resp.raise_for_status()
         records = resp.json().get("records", [])
 
-    return [_normalize_record(r, crop, state, district) for r in records]
+    markets = [_normalize_record(r, crop, state, district) for r in records]
+    if district.strip():
+        markets = [m for m in markets if _matches_district(m, district)]
+    return markets
 
 
 def _fetch_from_secondary(crop: str, state: str, district: str, limit: int) -> list[dict]:
@@ -83,12 +96,9 @@ def _fetch_from_secondary(crop: str, state: str, district: str, limit: int) -> l
 
     markets = [_normalize_record(r, crop, state, district) for r in records]
 
-    # Filter by district if provided and matches exist
+    # Strictly filter to the requested city/district (do not leak other cities in the state)
     if district.strip():
-        target = district.strip().lower()
-        filtered = [m for m in markets if m["district"].lower() == target or target in m["mandi"].lower()]
-        if filtered:
-            markets = filtered
+        markets = [m for m in markets if _matches_district(m, district)]
 
     return markets[:limit]
 
