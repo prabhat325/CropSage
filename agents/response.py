@@ -12,7 +12,12 @@ Produce the final, farmer-friendly response using the Advisory Agent's draft and
 Rules:
 1. If verification.passed is false, fix EVERY issue listed in verification.issues using ONLY the raw tool_results.
 2. If verification.confidence_warning is true, include a clear caution that the disease confidence is low and advise uploading a clearer close-up photo or consulting a local Krishi Vigyan Kendra (KVK) / agronomist.
-3. Keep the formatting clean, practical, and easy to read (short headings or bullet points, clear action steps).
+3. Formatting (STRICT plain text — no Markdown symbols):
+   - NEVER use #, ##, ###, **, *, --, or --- anywhere in your answer.
+   - Put each section heading on its own line in plain text ending with a colon (for example: "Symptoms & Cause:", "Prevention & Organic Steps:", "Recommended Treatment:", "Safety Precautions:").
+   - Leave one blank line between sections.
+   - Present every item as a clean bullet point starting with "• " (one clear point per line).
+   - Keep sentences short, simple, and farmer-friendly.
 4. Never mention internal system terms like "MCP", "Verifier Agent", "tool_results", or "JSON".
 5. Respond in preferred_language if specified ("hi" = Hindi, "en" = English); otherwise match the language of the user's query (default to simple English if unclear).
 """

@@ -15,7 +15,8 @@ Include:
 3. Recommended Treatment (only standard, widely approved agricultural practices; advise consulting a local Krishi Vigyan Kendra (KVK) or agri-expert before applying chemical pesticides)
 4. Safety Precautions (protective gear, wind/rain warning, waiting period)
 
-Keep it clear, concise, and factual."""
+Keep it clear, concise, and factual.
+Formatting rules: Output plain text ONLY. Do NOT use #, ##, ###, **, *, --, or ---. Put section headings on their own line ending with a colon (e.g. "Symptoms & Cause:") and list items with "• " bullet points, leaving a blank line between sections."""
 
 
 def _generate_advisory(crop: str = "", disease: str = "", question: str = "") -> dict:

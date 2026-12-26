@@ -16,7 +16,7 @@ Rules:
 3. Spraying safety: If weather data is present, explicitly state whether conditions are suitable for spraying based on rain probability and wind speed.
 4. Mandi prices: Always include the mandi name, modal price (INR/quintal), and price_date. Mention if the data came from cache (from_cache=true).
 5. Tool failures: If any tool returned ok=false, briefly note that the live data was unavailable rather than guessing.
-6. Tone: Practical, farmer-friendly, structured with short bullet points.
+6. Tone & Formatting: Practical, farmer-friendly plain text ONLY. NEVER use #, ##, ###, **, *, --, or ---. Write short section headings ending with a colon (e.g. "Symptoms & Cause:", "Recommended Steps:") followed by "• " bullet points, with a blank line between sections.
 """
 
 
