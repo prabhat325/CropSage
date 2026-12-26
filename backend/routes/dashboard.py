@@ -1,6 +1,9 @@
 from concurrent.futures import ThreadPoolExecutor
+import math
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+import httpx
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -191,6 +194,135 @@ def update_user_location(
         },
         "error": None,
     }
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance between two GPS coordinates in kilometers."""
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+def _geocode_open_meteo(client: httpx.Client, name: str) -> tuple[float, float, str] | None:
+    q = name.strip()
+    if not q:
+        return None
+    try:
+        r = client.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={"name": q, "count": 1, "language": "en", "format": "json"},
+        )
+        if r.status_code == 200:
+            results = r.json().get("results") or []
+            if results:
+                p = results[0]
+                label = ", ".join(x for x in [p.get("name"), p.get("admin1")] if x) or q
+                return float(p["latitude"]), float(p["longitude"]), label
+    except Exception:
+        pass
+    return None
+
+
+def _geocode_nominatim(client: httpx.Client, params: dict) -> tuple[float, float, str] | None:
+    try:
+        r = client.get(
+            "https://nominatim.openstreetmap.org/search",
+            params={**params, "format": "json", "limit": 1},
+            headers={"User-Agent": "CropSage/1.0 (Smart Farming Assistant)"},
+        )
+        if r.status_code == 200:
+            items = r.json() or []
+            if items:
+                p = items[0]
+                return float(p["lat"]), float(p["lon"]), p.get("display_name") or ""
+    except Exception:
+        pass
+    return None
+
+
+@router.get("/distance")
+def get_mandi_distance(
+    pincode: str = Query(..., min_length=6, max_length=6),
+    mandi: str = Query(..., min_length=1, max_length=150),
+    district: str = Query(default="", max_length=100),
+    current_user: User = Depends(get_current_user),
+):
+    """Estimate road distance (Haversine x 1.25) between a 6-digit Indian PIN code and a mandi."""
+    pin = pincode.strip()
+    if not re.fullmatch(r"\d{6}", pin):
+        return {
+            "ok": False,
+            "distance_km": None,
+            "error": "Please enter a valid 6-digit Indian PIN code.",
+        }
+
+    mandi_clean = re.sub(r"\bAPMC\b", "", mandi, flags=re.IGNORECASE).strip(" ,-") or mandi.strip()
+    district_clean = district.strip()
+
+    try:
+        with httpx.Client(timeout=4.0) as client:
+            # 1. Validate PIN code via Postal PIN Code API
+            pin_resp = client.get(f"https://api.postalpincode.in/pincode/{pin}")
+            pin_resp.raise_for_status()
+            pin_data = pin_resp.json()
+            if (
+                not isinstance(pin_data, list)
+                or not pin_data
+                or pin_data[0].get("Status") != "Success"
+                or not pin_data[0].get("PostOffice")
+            ):
+                return {
+                    "ok": False,
+                    "distance_km": None,
+                    "error": f"PIN code {pin} was not found. Please check and try again.",
+                }
+
+            po = pin_data[0]["PostOffice"][0]
+            po_name = (po.get("Name") or "").strip()
+            po_block = (po.get("Block") or "").strip()
+            po_district = (po.get("District") or "").strip()
+            po_state = (po.get("State") or "").strip()
+            origin_label = ", ".join(x for x in [po_name or po_block, po_district, po_state] if x)
+
+            # 2. Fast geocoding: Nominatim postalcode for PIN, Open-Meteo for mandi/district
+            origin_geo = (
+                _geocode_nominatim(client, {"postalcode": pin, "country": "India"})
+                or _geocode_open_meteo(client, po_district)
+            )
+            dest_geo = (
+                _geocode_open_meteo(client, mandi_clean)
+                or _geocode_nominatim(client, {"q": f"{mandi_clean}, {district_clean}, India", "countrycodes": "in"})
+                or _geocode_open_meteo(client, district_clean)
+            )
+
+            if not origin_geo or not dest_geo:
+                return {
+                    "ok": False,
+                    "distance_km": None,
+                    "origin": origin_label or pin,
+                    "destination": mandi,
+                    "error": "Could not estimate distance automatically; please enter km manually.",
+                }
+
+            # 3. Haversine straight-line distance * 1.25 Indian road factor
+            straight_km = _haversine_km(origin_geo[0], origin_geo[1], dest_geo[0], dest_geo[1])
+            road_km = round(straight_km * 1.25, 1)
+
+            return {
+                "ok": True,
+                "distance_km": road_km,
+                "origin": origin_label or origin_geo[2],
+                "destination": mandi,
+            }
+    except Exception:
+        return {
+            "ok": False,
+            "distance_km": None,
+            "error": "Could not estimate distance automatically; please enter km manually.",
+        }
 
 
 @router.get("/mandi")

@@ -29,6 +29,22 @@ const T = {
     noDet: "No leaf photos checked yet. Upload one in the chat to see it here.",
     useLoc: "Use my location",
     setBtn: "Set",
+    savePin: "Save PIN",
+    pinPlaceholder: "PIN code",
+    pinInvalid: "Please enter a valid 6-digit PIN code.",
+    pinSaved: "PIN saved:",
+    calcCue: "Calculate Profit →",
+    calcTitle: "Mandi Profit Calculator",
+    calcPinPrompt: "Enter your 6-digit PIN code to auto-calculate road distance to this mandi.",
+    calcPriceLbl: "Mandi Price (₹/quintal)",
+    calcDistLbl: "Estimated Distance (km)",
+    calcWeightLbl: "Crop Weight (quintals)",
+    calcRateLbl: "Transport Cost (₹/km)",
+    calcGrossLbl: "Gross Revenue",
+    calcTransLbl: "Total Transport Cost",
+    calcNetLbl: "Net Return (Profit)",
+    calcEstimating: "Estimating road distance from your PIN code...",
+    calcRoutePrefix: "Route:",
     selectState: "Select state",
     selectCity: "Select city",
     detectingLoc: "Detecting location...",
@@ -53,6 +69,22 @@ const T = {
     noDet: "अभी तक कोई पत्ती की फोटो नहीं जाँची गई। चैट में फोटो भेजें।",
     useLoc: "मेरा स्थान पहचानें",
     setBtn: "सेट करें",
+    savePin: "PIN सहेजें",
+    pinPlaceholder: "पिन कोड",
+    pinInvalid: "कृपया सही 6 अंकों का पिन कोड दर्ज करें।",
+    pinSaved: "पिन कोड सहेजा गया:",
+    calcCue: "लाभ जोड़ें →",
+    calcTitle: "मंडी लाभ कैलकुलेटर",
+    calcPinPrompt: "मंडी तक की दूरी निकालने के लिए अपना 6 अंकों का पिन कोड दर्ज करें।",
+    calcPriceLbl: "मंडी भाव (₹/क्विंटल)",
+    calcDistLbl: "अनुमानित दूरी (किमी)",
+    calcWeightLbl: "फसल की मात्रा (क्विंटल)",
+    calcRateLbl: "परिवहन खर्च (₹/किमी)",
+    calcGrossLbl: "कुल बिक्री आय",
+    calcTransLbl: "कुल परिवहन खर्च",
+    calcNetLbl: "शुद्ध लाभ",
+    calcEstimating: "पिन कोड से दूरी निकाली जा रही है...",
+    calcRoutePrefix: "रूट:",
     selectState: "राज्य चुनें",
     selectCity: "शहर चुनें",
     detectingLoc: "स्थान पहचाना जा रहा है...",
@@ -74,6 +106,10 @@ let mandiLoading = false;
 let mandiReqId = 0;
 let lastCoords = null;                  // {lat, lon} when detected via browser geolocation
 let selectedCrop = "Wheat";
+let userPincode = "";
+try { userPincode = localStorage.getItem("cropsage_pincode") || ""; } catch (_) {}
+let activeMandi = null;
+let distReqId = 0;
 
 const $ = (id) => document.getElementById(id);
 const t = (k) => T[lang][k];
@@ -292,9 +328,10 @@ function renderMandi(m) {
   const pct = (v) => (vals.length > 1 && max > min ? 35 + 65 * ((v - min) / (max - min)) : 100);
   const rows = m.prices.map((p, idx) => {
     const isBest = idx === 0 && p.market === m.best_market;
+    const priceNum = typeof p.price_per_quintal === "number" ? p.price_per_quintal : 0;
     return `
-    <tr class="${isBest ? "best" : ""}">
-      <td>${esc(p.market)}${isBest ? ` <span class="pill">${esc(t("best"))}</span>` : ""}</td>
+    <tr class="mandi-row-click ${isBest ? "best" : ""}" data-mandi="${esc(p.market)}" data-price="${priceNum}" data-crop="${esc(m.commodity || selectedCrop)}" data-date="${esc(p.date || "")}" role="button" tabindex="0">
+      <td>${esc(p.market)}${isBest ? ` <span class="pill">${esc(t("best"))}</span>` : ""} <span class="calc-cue">${esc(t("calcCue"))}</span></td>
       <td>${money(p.price_per_quintal)}</td>
       <td class="barcell"><span class="bar" style="width:${pct(p.price_per_quintal).toFixed(0)}%"></span></td>
       <td>${fmtDate(p.date)}</td>
@@ -310,6 +347,18 @@ function renderMandi(m) {
       <tbody>${rows}</tbody>
     </table></div>`;
   bindCropPicker();
+  el.querySelectorAll(".mandi-row-click").forEach((tr) => {
+    const open = () => openProfitCalculator({
+      market: tr.dataset.mandi,
+      price: parseFloat(tr.dataset.price) || 0,
+      crop: tr.dataset.crop || selectedCrop,
+      district: (model && model.location && model.location.district) || "",
+    });
+    tr.addEventListener("click", open);
+    tr.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+    });
+  });
 }
 
 function renderDetections(list) {
@@ -345,6 +394,17 @@ function renderAll() {
   setText("logout-label", t("logout"));
   setText("use-location-label", t("useLoc"));
   setText("manual-city-btn", t("setBtn"));
+  setText("pin-save-btn", t("savePin"));
+  const pinIn = $("pin-input"); if (pinIn) pinIn.placeholder = t("pinPlaceholder");
+  setText("calc-title", t("calcTitle"));
+  setText("calc-pin-msg", t("calcPinPrompt"));
+  setText("calc-price-lbl", t("calcPriceLbl"));
+  setText("calc-dist-lbl", t("calcDistLbl"));
+  setText("calc-weight-lbl", t("calcWeightLbl"));
+  setText("calc-rate-lbl", t("calcRateLbl"));
+  setText("calc-gross-lbl", t("calcGrossLbl"));
+  setText("calc-trans-lbl", t("calcTransLbl"));
+  setText("calc-net-lbl", t("calcNetLbl"));
   refreshLocationLabels();
   setText("title", t("title"));
   if (model && model.location && model.location.display_name) {
@@ -514,9 +574,139 @@ function syncLocationDropdowns() {
   }
 }
 
+function savePincode(raw) {
+  const pin = String(raw || "").trim();
+  if (!/^\d{6}$/.test(pin)) {
+    setText("location-status", t("pinInvalid"));
+    return false;
+  }
+  userPincode = pin;
+  try { localStorage.setItem("cropsage_pincode", pin); } catch (_) {}
+  if ($("pin-input")) $("pin-input").value = pin;
+  if ($("calc-pin-input")) $("calc-pin-input").value = pin;
+  setText("location-status", `${t("pinSaved")} ${pin}`);
+  return true;
+}
+
+function updateProfitTotals() {
+  const price = parseFloat($("calc-price").value) || 0;
+  const dist = Math.max(0, parseFloat($("calc-distance").value) || 0);
+  const weight = Math.max(0, parseFloat($("calc-weight").value) || 0);
+  const rate = Math.max(0, parseFloat($("calc-rate").value) || 0);
+
+  const gross = Math.round(price * weight * 100) / 100;
+  const transport = Math.round(dist * rate * 100) / 100;
+  const net = Math.round((gross - transport) * 100) / 100;
+
+  setText("calc-gross", money(gross));
+  setText("calc-trans", money(transport));
+  const netEl = $("calc-net");
+  const wrap = $("calc-net-wrap");
+  if (netEl) netEl.textContent = (net < 0 ? "-₹" + Math.abs(net).toLocaleString(locale()) : money(net));
+  if (wrap) {
+    wrap.classList.toggle("pos", net >= 0);
+    wrap.classList.toggle("neg", net < 0);
+  }
+}
+
+async function fetchDistanceForActiveMandi() {
+  if (!activeMandi) return;
+  const noteEl = $("calc-dist-note");
+  const promptEl = $("calc-pin-prompt");
+  if (!/^\d{6}$/.test(userPincode)) {
+    if (promptEl) promptEl.classList.remove("hidden");
+    if (noteEl) { noteEl.className = "calc-note"; noteEl.textContent = ""; }
+    return;
+  }
+  if (promptEl) promptEl.classList.add("hidden");
+  if (noteEl) { noteEl.className = "calc-note"; noteEl.textContent = t("calcEstimating"); }
+
+  const myReq = ++distReqId;
+  try {
+    const url =
+      "/dashboard/distance?pincode=" + encodeURIComponent(userPincode) +
+      "&mandi=" + encodeURIComponent(activeMandi.market) +
+      "&district=" + encodeURIComponent(activeMandi.district || "");
+    const res = await fetch(url, { credentials: "same-origin" });
+    const body = await res.json().catch(() => ({}));
+    if (myReq !== distReqId) return;
+    if (body.ok && typeof body.distance_km === "number") {
+      $("calc-distance").value = String(body.distance_km);
+      if (noteEl) {
+        noteEl.className = "calc-note";
+        noteEl.textContent = `${t("calcRoutePrefix")} ${body.origin || userPincode} → ${body.destination || activeMandi.market} (×1.25 road factor)`;
+      }
+    } else {
+      if (noteEl) {
+        noteEl.className = "calc-note err";
+        noteEl.textContent = body.error || "Could not estimate distance automatically; please enter km manually.";
+      }
+    }
+  } catch (_) {
+    if (myReq !== distReqId) return;
+    if (noteEl) {
+      noteEl.className = "calc-note err";
+      noteEl.textContent = "Could not estimate distance automatically; please enter km manually.";
+    }
+  }
+  updateProfitTotals();
+}
+
+function openProfitCalculator(info) {
+  activeMandi = info;
+  setText("calc-mandi-name", info.market);
+  setText("calc-crop-label", `${t("cropLabel")} ${cropLabelName(info.crop)}`);
+  $("calc-price").value = info.price;
+  $("calc-distance").value = "0";
+  if ($("calc-weight") && !$("calc-weight").value) $("calc-weight").value = "10";
+  if ($("calc-rate") && !$("calc-rate").value) $("calc-rate").value = "18";
+
+  const drawer = $("calc-drawer");
+  const backdrop = $("calc-backdrop");
+  if (drawer) { drawer.classList.add("open"); drawer.setAttribute("aria-hidden", "false"); }
+  if (backdrop) { backdrop.classList.add("open"); backdrop.setAttribute("aria-hidden", "false"); }
+
+  updateProfitTotals();
+  fetchDistanceForActiveMandi();
+}
+
+function closeProfitCalculator() {
+  const drawer = $("calc-drawer");
+  const backdrop = $("calc-backdrop");
+  if (drawer) { drawer.classList.remove("open"); drawer.setAttribute("aria-hidden", "true"); }
+  if (backdrop) { backdrop.classList.remove("open"); backdrop.setAttribute("aria-hidden", "true"); }
+}
+
 function init() {
   $("logout").addEventListener("click", doLogout);
   populateStates();
+  if ($("pin-input") && userPincode) $("pin-input").value = userPincode;
+  const pinForm = $("pin-form");
+  if (pinForm) {
+    pinForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (savePincode($("pin-input").value) && activeMandi) {
+        fetchDistanceForActiveMandi();
+      }
+    });
+  }
+  const calcPinSave = $("calc-pin-save");
+  if (calcPinSave) {
+    calcPinSave.addEventListener("click", () => {
+      if (savePincode($("calc-pin-input").value)) {
+        fetchDistanceForActiveMandi();
+      }
+    });
+  }
+  ["calc-distance", "calc-weight", "calc-rate"].forEach((id) => {
+    const el = $(id);
+    if (el) el.addEventListener("input", updateProfitTotals);
+  });
+  if ($("calc-close")) $("calc-close").addEventListener("click", closeProfitCalculator);
+  if ($("calc-backdrop")) $("calc-backdrop").addEventListener("click", closeProfitCalculator);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeProfitCalculator();
+  });
   const locBtn = $("use-location-btn");
   if (locBtn) locBtn.addEventListener("click", detectLocation);
   const manualForm = $("manual-location-form");

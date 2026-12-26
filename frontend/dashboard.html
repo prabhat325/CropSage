@@ -9,6 +9,90 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="static/logo.svg">
   <link rel="stylesheet" href="static/app-pages.css">
+  <style>
+    /* Clickable mandi rows */
+    .mandi-row-click { cursor: pointer; transition: background-color .15s ease; }
+    .mandi-row-click:hover td { background: #eef6e8 !important; }
+    .calc-cue {
+      display: inline-block; margin-left: .45rem; font-size: .74rem; font-weight: 600;
+      color: #2d4a1f; background: #e3f3d8; padding: .12rem .48rem; border-radius: 999px;
+      white-space: nowrap;
+    }
+    .mandi-row-click:hover .calc-cue { background: #2d4a1f; color: #fff; }
+
+    /* PIN bar input */
+    .pin-form { display: inline-flex; align-items: center; gap: .35rem; }
+    .pin-input {
+      padding: .45rem .7rem; border: 1px solid #cdd8c6; border-radius: 999px;
+      background: #fff; font: inherit; font-size: .88rem; width: 122px; letter-spacing: .04em;
+    }
+    .pin-btn {
+      padding: .45rem .8rem; border: 1px solid #2d4a1f; border-radius: 999px;
+      background: #fff; color: #2d4a1f; font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer;
+    }
+    .pin-btn:hover { background: #eef6e8; }
+
+    /* Right-side slide-over profit calculator */
+    .calc-backdrop {
+      position: fixed; inset: 0; background: rgba(20, 34, 15, 0.32);
+      opacity: 0; pointer-events: none; transition: opacity .22s ease; z-index: 990;
+    }
+    .calc-backdrop.open { opacity: 1; pointer-events: auto; }
+    .calc-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 94vw);
+      background: #fff; box-shadow: -8px 0 28px rgba(27, 40, 23, .16);
+      transform: translateX(100%); transition: transform .26s cubic-bezier(.22, .61, .36, 1);
+      z-index: 1000; display: flex; flex-direction: column; border-left: 1px solid #dce6d5;
+    }
+    .calc-drawer.open { transform: translateX(0); }
+    .calc-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1rem 1.15rem; border-bottom: 1px solid #e4ecde; background: #f6faf3;
+    }
+    .calc-head h3 { margin: 0; font-size: 1.05rem; color: #1b2817; }
+    .calc-close {
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid #cdd8c6;
+      background: #fff; color: #1b2817; font-size: 1.25rem; line-height: 1; cursor: pointer;
+    }
+    .calc-close:hover { background: #eef6e8; }
+    .calc-body { padding: 1.1rem 1.15rem; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: .85rem; }
+    .calc-meta {
+      padding: .75rem .85rem; border-radius: 10px; background: #f4f8f0; border: 1px solid #dde7d5;
+      font-size: .9rem; color: #24331f;
+    }
+    .calc-meta strong { display: block; font-size: 1rem; color: #1b2817; margin-bottom: .15rem; }
+    .calc-field { display: flex; flex-direction: column; gap: .25rem; font-size: .86rem; font-weight: 600; color: #3a4a35; }
+    .calc-field input {
+      padding: .52rem .7rem; border: 1px solid #cdd8c6; border-radius: 8px; font: inherit;
+      font-size: .95rem; color: #1b2817; background: #fff;
+    }
+    .calc-field input[readonly] { background: #f4f7f1; color: #3a4a35; font-weight: 600; }
+    .calc-note { font-size: .78rem; font-weight: 400; color: #54664d; }
+    .calc-note.err { color: #a12c1f; }
+    .calc-pin-prompt {
+      padding: .8rem .9rem; border-radius: 10px; background: #fff8e6; border: 1px solid #f0d799;
+      font-size: .86rem; color: #6e4a00; display: flex; flex-direction: column; gap: .5rem;
+    }
+    .calc-pin-prompt .pin-row { display: flex; gap: .45rem; }
+    .calc-pin-prompt input { flex: 1; padding: .45rem .65rem; border: 1px solid #d9c082; border-radius: 8px; font: inherit; }
+    .calc-pin-prompt button {
+      padding: .45rem .85rem; border: none; border-radius: 8px; background: #2d4a1f; color: #fff;
+      font: inherit; font-weight: 600; cursor: pointer;
+    }
+    .calc-results {
+      margin-top: .25rem; padding: .9rem 1rem; border-radius: 12px;
+      background: #f6faf3; border: 1px solid #d7e4ce; display: flex; flex-direction: column; gap: .48rem;
+    }
+    .calc-res-row { display: flex; justify-content: space-between; font-size: .92rem; color: #2b3c25; }
+    .calc-net {
+      margin-top: .35rem; padding-top: .6rem; border-top: 1px solid #d7e4ce;
+      display: flex; justify-content: space-between; align-items: baseline; font-weight: 700;
+    }
+    .calc-net .lbl { font-size: .95rem; color: #1b2817; }
+    .calc-net .val { font-size: 1.3rem; }
+    .calc-net.pos .val { color: #1e6b2d; }
+    .calc-net.neg .val { color: #b42318; }
+  </style>
 </head>
 <body>
   <div class="app">
@@ -42,6 +126,10 @@
               </select>
               <button type="submit" id="manual-city-btn" style="padding:.45rem .85rem;border:1px solid #2d4a1f;border-radius:999px;background:#fff;color:#2d4a1f;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer">Set</button>
             </form>
+            <form id="pin-form" class="pin-form" autocomplete="off">
+              <input type="text" id="pin-input" class="pin-input" inputmode="numeric" maxlength="6" placeholder="PIN code" aria-label="6-digit PIN code">
+              <button type="submit" id="pin-save-btn" class="pin-btn">Save PIN</button>
+            </form>
             <span id="location-status" style="font-size:.86rem;color:#4a5a44;width:100%"></span>
           </div>
           <div class="stats" id="stats"></div>
@@ -52,6 +140,66 @@
       </div>
     </main>
   </div>
+
+  <!-- Right-side slide-over Mandi Net Profit Calculator -->
+  <div id="calc-backdrop" class="calc-backdrop" aria-hidden="true"></div>
+  <aside id="calc-drawer" class="calc-drawer" aria-label="Mandi Net Profit Calculator" aria-hidden="true">
+    <div class="calc-head">
+      <h3 id="calc-title">Mandi Profit Calculator</h3>
+      <button type="button" id="calc-close" class="calc-close" aria-label="Close calculator">&times;</button>
+    </div>
+    <div class="calc-body">
+      <div class="calc-meta">
+        <strong id="calc-mandi-name">-</strong>
+        <span id="calc-crop-label">-</span>
+      </div>
+
+      <div id="calc-pin-prompt" class="calc-pin-prompt hidden">
+        <span id="calc-pin-msg">Enter your 6-digit PIN code to auto-calculate road distance to this mandi.</span>
+        <div class="pin-row">
+          <input type="text" id="calc-pin-input" inputmode="numeric" maxlength="6" placeholder="e.g. 273001">
+          <button type="button" id="calc-pin-save">Save</button>
+        </div>
+      </div>
+
+      <label class="calc-field">
+        <span id="calc-price-lbl">Mandi Price (₹/quintal)</span>
+        <input type="number" id="calc-price" readonly>
+      </label>
+
+      <label class="calc-field">
+        <span id="calc-dist-lbl">Estimated Distance (km)</span>
+        <input type="number" id="calc-distance" min="0" step="0.1" value="0" placeholder="Enter km">
+        <span id="calc-dist-note" class="calc-note"></span>
+      </label>
+
+      <label class="calc-field">
+        <span id="calc-weight-lbl">Crop Weight (quintals)</span>
+        <input type="number" id="calc-weight" min="0" step="0.5" value="10">
+      </label>
+
+      <label class="calc-field">
+        <span id="calc-rate-lbl">Transport Cost (₹/km)</span>
+        <input type="number" id="calc-rate" min="0" step="1" value="18">
+      </label>
+
+      <div class="calc-results">
+        <div class="calc-res-row">
+          <span id="calc-gross-lbl">Gross Revenue</span>
+          <strong id="calc-gross">₹0</strong>
+        </div>
+        <div class="calc-res-row">
+          <span id="calc-trans-lbl">Total Transport Cost</span>
+          <strong id="calc-trans">₹0</strong>
+        </div>
+        <div id="calc-net-wrap" class="calc-net pos">
+          <span class="lbl" id="calc-net-lbl">Net Return (Profit)</span>
+          <span class="val" id="calc-net">₹0</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
   <script>
     window.addEventListener("error", function (e) {
       var s = document.getElementById("subtitle");
