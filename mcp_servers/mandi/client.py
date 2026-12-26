@@ -147,14 +147,21 @@ def fetch_mandi_prices(crop: str, state: str, district: str = "", limit: int = 1
     except Exception as exc:
         errors.append(f"mandi-api.onrender.com failed: {exc}")
 
-    # 3. Final fallback: local cache
+    # 3. Final fallback: local cache (still strictly filtered by city/district)
     if cache_path.exists():
         cached = json.loads(cache_path.read_text(encoding="utf-8"))
-        cached["from_cache"] = True
-        return {
-            "ok": True,
-            "data": cached,
-            "error": f"Live APIs failed ({' | '.join(errors)}); returned cached data.",
-        }
+        cached_markets = cached.get("markets") or []
+        if district.strip():
+            cached_markets = [m for m in cached_markets if _matches_district(m, district)]
+        if cached_markets:
+            cached["markets"] = cached_markets
+            cached["from_cache"] = True
+            return {
+                "ok": True,
+                "data": cached,
+                "error": f"Live APIs failed ({' | '.join(errors)}); returned cached data.",
+            }
+        # Remove stale cache file that doesn't match the requested district
+        cache_path.unlink(missing_ok=True)
 
     return {"ok": False, "data": None, "error": " | ".join(errors)}
