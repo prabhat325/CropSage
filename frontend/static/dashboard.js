@@ -112,6 +112,19 @@ let savedLocation = null;
 try {
   const rawLoc = localStorage.getItem("cropsage_location");
   if (rawLoc) savedLocation = JSON.parse(rawLoc);
+  if (!savedLocation) {
+    const lsState = localStorage.getItem("cropsage_state") || "";
+    const lsCity = localStorage.getItem("cropsage_city") || "";
+    if (lsState || lsCity) {
+      savedLocation = {
+        state: lsState,
+        district: lsCity,
+        display_name: [lsCity, lsState].filter(Boolean).join(", "),
+        lat: null,
+        lon: null,
+      };
+    }
+  }
 } catch (_) { savedLocation = null; }
 if (savedLocation && savedLocation.lat != null && savedLocation.lon != null) {
   lastCoords = { lat: savedLocation.lat, lon: savedLocation.lon };
@@ -126,7 +139,11 @@ function persistLocation(loc) {
     lat: loc.lat != null ? loc.lat : (lastCoords ? lastCoords.lat : null),
     lon: loc.lon != null ? loc.lon : (lastCoords ? lastCoords.lon : null),
   };
-  try { localStorage.setItem("cropsage_location", JSON.stringify(savedLocation)); } catch (_) {}
+  try {
+    localStorage.setItem("cropsage_location", JSON.stringify(savedLocation));
+    if (savedLocation.state) localStorage.setItem("cropsage_state", savedLocation.state);
+    if (savedLocation.district) localStorage.setItem("cropsage_city", savedLocation.district);
+  } catch (_) {}
 }
 let activeMandi = null;
 let distReqId = 0;
@@ -592,13 +609,14 @@ function populateCities(stateName, selectedCity) {
 }
 
 function syncLocationDropdowns() {
-  if (!model || !model.location) return;
+  const loc = (model && model.location && model.location.state) ? model.location : savedLocation;
+  if (!loc) return;
   const stateSel = $("select-state");
-  if (!stateSel || !model.location.state) return;
-  const st = model.location.state;
+  if (!stateSel || !loc.state) return;
+  const st = loc.state;
   if ((window.INDIA_LOCATIONS || {})[st]) {
     stateSel.value = st;
-    populateCities(st, model.location.district || "");
+    populateCities(st, loc.district || loc.city || "");
   }
 }
 
@@ -708,6 +726,7 @@ function closeProfitCalculator() {
 function init() {
   $("logout").addEventListener("click", doLogout);
   populateStates();
+  syncLocationDropdowns();
   if ($("pin-input") && userPincode) $("pin-input").value = userPincode;
   const pinForm = $("pin-form");
   if (pinForm) {
@@ -744,6 +763,11 @@ function init() {
       const state = ($("select-state").value || "").trim();
       const city = ($("select-city").value || "").trim();
       if (!state || !city) return;
+      persistLocation({ state, district: city, display_name: `${city}, ${state}` });
+      try {
+        localStorage.setItem("cropsage_state", state);
+        localStorage.setItem("cropsage_city", city);
+      } catch (_) {}
       const btn = $("manual-city-btn");
       if (btn) btn.disabled = true;
       setText("location-status", t("detectingLoc"));

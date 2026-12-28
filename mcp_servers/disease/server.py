@@ -107,23 +107,20 @@ def _analyze_with_llm(image_path: Path, ml_raw: dict) -> dict:
 
     prompt = (
         "You are an expert agricultural plant pathologist AND entomologist.\n"
-        "Inspect the uploaded photo INDEPENDENTLY first. Do NOT blindly trust the local ML model's "
-        "predictions below—it had LOW confidence (<70%) and only covers a fixed set of disease classes "
-        "(it often confuses pest damage, tearing, or nutrient stress with fungal blights).\n"
-        f"Weak ML hints (ignore if they contradict the image): {json.dumps(top_preds)}\n\n"
-        "Check ALL of these possibilities based on what you actually see in the image:\n"
-        "1. Insect/Pest damage: ragged or chewed holes, shredded leaf edges, sawdust-like frass/droppings "
+        "Carefully inspect the uploaded leaf photo on your own using ONLY what you see in the image.\n\n"
+        "Check ALL of these possibilities:\n"
+        "1. Plant disease: distinct fungal/bacterial/viral spots, concentric bullseye rings, "
+        "rust pustules, powdery coating, mosaic patterns, blight, or intact necrotic lesions.\n"
+        "2. Insect/Pest damage: ragged or chewed holes, shredded leaf edges, sawdust-like frass/droppings "
         "(e.g., Fall Armyworm, caterpillar, stem borer, leaf miner, aphids, whiteflies, mites).\n"
-        "2. Plant disease: distinct fungal/bacterial/viral spots, rings, rust pustules, powdery coating, "
-        "mosaic patterns, or intact necrotic lesions.\n"
         "3. Nutrient deficiency / stress: uniform yellowing, interveinal chlorosis, burnt leaf tips, curling.\n"
         "4. Healthy leaf, or blurry/non-leaf image.\n\n"
         "Respond with ONLY a valid JSON object (no markdown, no extra text) using this exact schema:\n"
         "{\n"
-        '  "crop": "string (e.g. Corn, Tomato, Potato, Wheat, Rice, Cotton, Unknown)",\n'
-        '  "disease": "string (specific disease OR pest damage, e.g. Fall Armyworm damage, Early Blight, Healthy, or Uncertain)",\n'
+        '  "crop": "string (e.g. Potato, Tomato, Corn, Wheat, Rice, Cotton, Bean, Unknown)",\n'
+        '  "disease": "string (specific disease OR pest damage, e.g. Early Blight, Fall Armyworm damage, Healthy, or Uncertain)",\n'
         '  "confidence": 0.0,\n'
-        '  "reasoning": "1-2 sentence explanation of the exact visual signs (holes, frass, lesions, spots, color) seen on the leaf",\n'
+        '  "reasoning": "1-2 sentence explanation of the exact visual signs (rings, spots, holes, frass, color) seen on the leaf",\n'
         '  "note": "Brief caution if image is blurry, non-leaf, or needs field/KVK confirmation"\n'
         "}\n"
         "Rules: Be honest about confidence (0.0 to 1.0). Never label chewed holes + frass as a fungal blight. "
@@ -180,7 +177,7 @@ def detect_disease(image_path: str) -> dict:
                         "disease": llm_out["disease"],
                         "confidence": llm_conf,
                         "llm_confidence": llm_conf,
-                        "low_confidence": True,  # ML was <70%; keep safety caution active
+                        "low_confidence": llm_conf < CONFIDENCE_THRESHOLD,
                         "used_llm_fallback": True,
                         "source": f"{llm_out['provider']}_vision_fallback",
                         "llm_provider": llm_out["provider"],
