@@ -91,11 +91,26 @@ function addUserMessage(text, imgUrl) {
 
 function detectionHtml(d) {
   if (!d) return "";
+
   const conf = typeof d.confidence === "number" ? d.confidence : null;
   const low = d.low_confidence ?? (conf !== null && conf < LOW_CONFIDENCE);
   const pct = conf !== null ? Math.round(conf * 100) : null;
   const label = [d.crop, d.disease].filter(Boolean).join(" - ");
+
+  const detectionId = Number(d.detection_id);
+  const imageUrl = Number.isInteger(detectionId) && detectionId > 0
+    ? `/detection/${detectionId}/image`
+    : null;
+
   return `<div class="detect">
+    ${imageUrl ? `
+      <img
+        class="detection-history-image"
+        data-image-url="${imageUrl}"
+        alt="Uploaded crop image"
+        style="display:block;width:100%;max-width:260px;height:160px;object-fit:cover;border-radius:10px;margin-bottom:12px;"
+      >
+    ` : ""}
     <div class="name">${esc(label)}</div>
     ${pct !== null ? `<div class="meter ${low ? "low" : ""}"><span style="width:${pct}%"></span></div>
     <div>${esc(t("confidence"))}: ${pct}%</div>` : ""}
@@ -103,11 +118,51 @@ function detectionHtml(d) {
   </div>`;
 }
 
+async function loadDetectionImages(container) {
+  const token = sessionStorage.getItem("cropsage_access_token");
+
+  if (!token) return;
+
+  const images = container.querySelectorAll(".detection-history-image");
+
+  for (const img of images) {
+    try {
+      const response = await fetch(img.dataset.imageUrl, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Image request failed: ${response.status}`);
+      }
+
+      const blob = await response.blob();
+      img.src = URL.createObjectURL(blob);
+
+    } catch (error) {
+      console.error("Could not load detection image:", error);
+      img.alt = "Image unavailable";
+      img.style.display = "none";
+    }
+  }
+}
+
 function sourcesHtml(list) {
   if (!list || !list.length) return "";
   return `<div class="sources"><strong>${esc(t("sources"))}</strong>` +
     list.map((s) => `<a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer">${esc(s.title || s.url)}</a>`).join("") +
     `</div>`;
+}
+
+function addTyping() {
+  const div = document.createElement("div");
+  div.className = "msg bot typing";
+  div.textContent = "CropSage is thinking...";
+  $("messages").appendChild(div);
+
+  scrollDown();
+  return div;
 }
 
 function addBotMessage(data, { error = false } = {}) {
@@ -120,26 +175,30 @@ function addBotMessage(data, { error = false } = {}) {
     ? { reply: data }
     : (data || {});
 
+  const reply = msg.reply || msg.answer || msg.message || t("failed");
+
+  let renderedReply;
+
+  if (window.marked && window.DOMPurify) {
+    const html = window.marked.parse(String(reply));
+    renderedReply = window.DOMPurify.sanitize(html);
+  } else {
+    renderedReply = esc(reply);
+  }
+
   div.innerHTML = error
-    ? esc(msg.reply)
+    ? esc(reply)
     : detectionHtml(msg.detection)
-      + esc(msg.reply || msg.answer || msg.message || t("failed"))
+      + renderedReply
       + sourcesHtml(msg.sources);
 
-  $("messages").appendChild(div);
-  scrollDown();
+    $("messages").appendChild(div);
 
-  return div;
-}
+    loadDetectionImages(div);
 
-function addTyping() {
-  hideEmpty();
-  const div = document.createElement("div");
-  div.className = "msg bot typing";
-  div.textContent = t("thinking");
-  $("messages").appendChild(div);
-  scrollDown();
-  return div;
+    scrollDown();
+
+    return div;
 }
 
 /* ---------- file selection ---------- */
@@ -197,7 +256,7 @@ async function send(forcedText) {
   $("input").value = ""; autoGrow();
   setFile(null);
   const typing = addTyping();
-
+  let detectionId = null;
     try {
     if (file) {
       const form = new FormData();
@@ -208,17 +267,19 @@ async function send(forcedText) {
         body: form
       });
 
+      detectionId = upload.detection_id;
       const prediction = upload.disease_prediction;
 
       addBotMessage({
-        reply: "Photo uploaded and prediction completed.",
-        detection: prediction ? {
-          crop: prediction.crop,
-          disease: prediction.disease,
-          confidence: prediction.confidence,
-          low_confidence: prediction.is_uncertain
-        } : null
-      });
+      reply: "Photo uploaded and prediction completed.",
+      detection: prediction ? {
+        detection_id: upload.detection_id,
+        crop: prediction.crop,
+        disease: prediction.disease,
+        confidence: prediction.confidence,
+        low_confidence: prediction.is_uncertain
+      } : null
+    });
     }
 
     if (text) {
@@ -227,7 +288,8 @@ async function send(forcedText) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: text,
-          language: lang
+          language: lang,
+	  detection_id: detectionId
         })
       });
 
@@ -250,8 +312,16 @@ async function send(forcedText) {
 /* ---------- history ---------- */
 async function loadHistory() {
   try {
-    const detections = await api("/detection/history");
+    const chats = await api("/chat/history");
 
+    for (const chat of [...chats].reverse()) {
+      addUserMessage(chat.question);
+      if (chat.answer) {
+        addBotMessage({ reply: chat.answer });
+      }
+    }
+
+    const detections = await api("/detection/history");
     for (const d of [...detections].reverse()) {
       // Skip older records without a prediction
       if (!d.crop_name || !d.disease_name ||
@@ -268,10 +338,12 @@ async function loadHistory() {
       addBotMessage({
         reply: "Previous disease prediction",
         detection: {
+          detection_id: d.detection_id,
           crop: d.crop_name,
           disease: d.disease_name,
           confidence: confidence,
-          low_confidence: confidence < LOW_CONFIDENCE
+          low_confidence: confidence < LOW_CONFIDENCE,
+          image_url: `/detection/${d.detection_id}/image`
         }
       });
     }

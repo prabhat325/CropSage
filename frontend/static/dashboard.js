@@ -103,13 +103,20 @@ function renderStats(m) {
   const best = (mandi.prices || []).find((p) => p.market === mandi.best_market);
   const today = ((m.weather || {}).forecast || [])[0];
   const dets = m.detections || [];
+  const totalDetections =
+  m.statistics?.total_detections ?? dets.length;
   const low = dets.filter((d) => d.low_confidence).length;
   el.innerHTML =
     statTile("&#8377;", best ? money(best.price_per_quintal) : "-", best ? `${esc(t("statBest"))} - ${esc(best.market)}` : esc(t("statBest"))) +
     statTile(ICON_DROP_FILL, today ? `${esc(today.rain_chance)}%` : "-", esc(t("statRain"))) +
-    statTile(ICON_LEAF_FILL, String(dets.length), low ? `${esc(t("statChecks"))} (${low} ${esc(t("statLow"))})` : esc(t("statChecks")));
+    statTile(
+  ICON_LEAF_FILL,
+  String(totalDetections),
+  low
+    ? `${esc(t("statChecks"))} (${low} ${esc(t("statLow"))})`
+    : esc(t("statChecks"))
+  );
 }
-
 function renderWeather(w) {
   const el = $("weather-card");
   if (!el) return;
@@ -167,26 +174,94 @@ function renderMandi(m) {
 function renderDetections(list) {
   const el = $("detections-card");
   if (!el) return;
+
   if (!list || !list.length) {
-    el.innerHTML = `${heading(ICON_LEAF, t("detections"))}<p class="empty-note">${esc(t("noDet"))}</p>`;
+    el.innerHTML = `${heading(ICON_LEAF, t("detections"))}
+      <p class="empty-note">${esc(t("noDet"))}</p>`;
     return;
   }
+
   const rows = list.map((d) => {
     const has = typeof d.confidence === "number";
     const pct = has ? Math.round(d.confidence * 100) : null;
+
     return `<tr>
+      <td>
+        <img
+          class="detection-thumbnail"
+          data-image-url="${esc(d.image_url || "")}"
+          alt="Previous ${esc(d.crop || "crop")} detection"
+          style="width:65px;height:65px;object-fit:cover;border-radius:8px;"
+        >
+      </td>
       <td>${esc(d.crop || "-")}</td>
       <td>${esc(d.disease || "-")}</td>
-      <td>${has ? `<span class="mini ${d.low_confidence ? "low" : ""}"><span style="width:${pct}%"></span></span>` : ""}<span class="pill ${d.low_confidence ? "low" : ""}">${has ? pct + "%" : "-"}</span>${d.low_confidence ? " " + esc(t("low")) : ""}</td>
+      <td>
+        ${has ? `<span class="mini ${d.low_confidence ? "low" : ""}"><span style="width:${pct}%"></span></span>` : ""}
+        <span class="pill ${d.low_confidence ? "low" : ""}">
+          ${has ? pct + "%" : "-"}
+        </span>
+        ${d.low_confidence ? " " + esc(t("low")) : ""}
+      </td>
       <td>${fmtDate(d.created_at)}</td>
     </tr>`;
   }).join("");
+
   el.innerHTML = `
     ${heading(ICON_LEAF, t("detections"))}
-    <div class="table-wrap"><table>
-      <thead><tr><th>${esc(t("crop"))}</th><th>${esc(t("disease"))}</th><th>${esc(t("confidence"))}</th><th>${esc(t("checked"))}</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>`;
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Image</th>
+            <th>${esc(t("crop"))}</th>
+            <th>${esc(t("disease"))}</th>
+            <th>${esc(t("confidence"))}</th>
+            <th>${esc(t("checked"))}</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+
+  loadDetectionImages(el);
+}
+
+async function loadDetectionImages(container) {
+  const token = sessionStorage.getItem("cropsage_access_token");
+
+  const images = container.querySelectorAll(
+    "img.detection-thumbnail"
+  );
+
+  for (const img of images) {
+    const imageUrl = img.dataset.imageUrl;
+
+    if (!imageUrl || !token) {
+      img.alt = "Image unavailable";
+      continue;
+    }
+
+    try {
+      const response = await fetch(imageUrl, {
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error("Image unavailable");
+      }
+
+      const blob = await response.blob();
+
+      img.src = URL.createObjectURL(blob);
+
+    } catch (error) {
+      img.alt = "Image unavailable";
+      img.style.display = "none";
+    }
+  }
 }
 
 function renderAll() {
@@ -219,7 +294,32 @@ const res = await fetch("/dashboard/summary", {
     if (res.status === 401) { window.location.href = "login.html"; return; }
     const body = await res.json().catch(() => ({}));
     if (!res.ok || body.ok === false) throw new Error(body.error || t("failed"));
-    model = body.data;
+    const data = body.data;
+
+model = {
+  user: {
+    name: data.user?.full_name || "Farmer",
+    email: data.user?.email || ""
+  },
+
+  statistics: data.statistics || {},
+
+  weather: data.weather || null,
+  mandi: data.mandi || null,
+
+  detections: (data.recent_detections || []).map(d => ({
+    id: d.id,
+    image_url: d.image_url,
+    crop: d.crop_name,
+    disease: d.disease_name,
+    confidence: d.confidence == null
+      ? null
+      : Number(d.confidence),
+    low_confidence: d.confidence != null &&
+      Number(d.confidence) < 0.5,
+    created_at: d.created_at
+  }))
+};
   } catch (e) {
     model = { weather: null, mandi: null, detections: [] };
     renderAll();
@@ -235,9 +335,113 @@ function doLogout() {
   window.location.href = "login.html";
 }
 
+/* ---------- farmer profile ---------- */
+
+async function loadProfile() {
+  const token = sessionStorage.getItem("cropsage_access_token");
+  const status = $("profile-status");
+
+  try {
+    const res = await fetch("/profile/me", {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    if (res.status === 404) {
+      if (status) status.textContent = "No profile saved yet. Fill in your details.";
+      return;
+    }
+
+    if (res.status === 401) {
+      window.location.href = "login.html";
+      return;
+    }
+
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.detail || "Could not load profile.");
+
+    $("profile-phone").value = data.phone_number || "";
+    $("profile-state").value = data.state || "";
+    $("profile-district").value = data.district || "";
+    $("profile-village").value = data.village || "";
+    $("profile-language").value = data.preferred_language || "";
+    $("profile-farm-size").value = data.farm_size || "";
+
+    if (status) status.textContent = "Profile loaded successfully.";
+
+  } catch (error) {
+    if (status) status.textContent = error.message;
+  }
+}
+
+async function saveProfile(event) {
+  event.preventDefault();
+
+  const token = sessionStorage.getItem("cropsage_access_token");
+  const status = $("profile-status");
+  const button = $("profile-save");
+
+  const fields = [
+    "phone_number",
+    "state",
+    "district",
+    "village",
+    "preferred_language",
+    "farm_size"
+  ];
+
+  const profile = {};
+
+  const fieldIds = {
+  phone_number: "profile-phone",
+  state: "profile-state",
+  district: "profile-district",
+  village: "profile-village",
+  preferred_language: "profile-language",
+  farm_size: "profile-farm-size"
+};
+
+fields.forEach((field) => {
+  const value = $(fieldIds[field]).value.trim();
+  profile[field] = value || null;
+});
+
+  button.disabled = true;
+  status.textContent = "Saving profile...";
+
+  try {
+    const res = await fetch("/profile/me", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(profile)
+    });
+
+    if (res.status === 401) {
+      window.location.href = "login.html";
+      return;
+    }
+
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.detail || "Could not save profile.");
+
+    status.textContent = "Profile saved successfully.";
+
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function init() {
   renderAll();
   $("logout").addEventListener("click", doLogout);
+  $("profile-form").addEventListener("submit", saveProfile);
+  loadProfile();
   document.querySelectorAll(".lang button").forEach((b) =>
     b.addEventListener("click", () => {
       lang = b.dataset.lang;

@@ -1,0 +1,120 @@
+{
+  "crop": "Wheat",
+  "state": "Uttar Pradesh",
+  "district": "Varanasi",
+  "markets": [
+    {
+      "mandi": "Balrampur APMC",
+      "district": "Balrampur",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Dara",
+      "min_price_inr_per_quintal": 3000.0,
+      "max_price_inr_per_quintal": 3000.0,
+      "modal_price_inr_per_quintal": 3000.0,
+      "price_date": "2026-12-27"
+    },
+    {
+      "mandi": "Konch APMC",
+      "district": "Jalaun (Orai)",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Other",
+      "min_price_inr_per_quintal": 2700.0,
+      "max_price_inr_per_quintal": 2700.0,
+      "modal_price_inr_per_quintal": 2700.0,
+      "price_date": "2026-12-27"
+    },
+    {
+      "mandi": "Chandoli APMC",
+      "district": "Chandauli",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Dara",
+      "min_price_inr_per_quintal": 2650.0,
+      "max_price_inr_per_quintal": 2700.0,
+      "modal_price_inr_per_quintal": 2672.73,
+      "price_date": "2026-12-27"
+    },
+    {
+      "mandi": "Madhoganj APMC",
+      "district": "Hardoi",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Dara",
+      "min_price_inr_per_quintal": 2600.0,
+      "max_price_inr_per_quintal": 2600.0,
+      "modal_price_inr_per_quintal": 2600.0,
+      "price_date": "2026-12-27"
+    },
+    {
+      "mandi": "Chandoli APMC",
+      "district": "Chandauli",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Deshi",
+      "min_price_inr_per_quintal": 2600.0,
+      "max_price_inr_per_quintal": 2600.0,
+      "modal_price_inr_per_quintal": 2600.0,
+      "price_date": "2026-12-27"
+    },
+    {
+      "mandi": "Babrala APMC",
+      "district": "Badaun",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Dara",
+      "min_price_inr_per_quintal": 2580.0,
+      "max_price_inr_per_quintal": 2600.0,
+      "modal_price_inr_per_quintal": 2590.0,
+      "price_date": "2026-12-27"
+    },
+    {
+      "mandi": "Orai APMC",
+      "district": "Jalaun (Orai)",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Other",
+      "min_price_inr_per_quintal": 2550.0,
+      "max_price_inr_per_quintal": 2550.0,
+      "modal_price_inr_per_quintal": 2550.0,
+      "price_date": "2026-12-27"
+    },
+    {
+      "mandi": "Sahiyapur APMC",
+      "district": "Siddharth Nagar",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Dara",
+      "min_price_inr_per_quintal": 2500.0,
+      "max_price_inr_per_quintal": 2500.0,
+      "modal_price_inr_per_quintal": 2500.0,
+      "price_date": "2026-12-27"
+    },
+    {
+      "mandi": "Gorakhpur APMC",
+      "district": "Gorakhpur",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Dara",
+      "min_price_inr_per_quintal": 2500.0,
+      "max_price_inr_per_quintal": 2500.0,
+      "modal_price_inr_per_quintal": 2500.0,
+      "price_date": "2026-12-27"
+    },
+    {
+      "mandi": "Rudauli APMC",
+      "district": "Ayodhya",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Dara",
+      "min_price_inr_per_quintal": 2475.0,
+      "max_price_inr_per_quintal": 2475.0,
+      "modal_price_inr_per_quintal": 2475.0,
+      "price_date": "2026-12-27"
+    }
+  ],
+  "source": "mandi-api.onrender.com",
+  "fetched_at": "2026-12-28T11:59:37.865790+00:00",
+  "from_cache": false
+}

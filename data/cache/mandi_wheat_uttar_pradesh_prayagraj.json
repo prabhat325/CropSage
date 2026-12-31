@@ -1,0 +1,32 @@
+{
+  "crop": "wheat",
+  "state": "Uttar Pradesh",
+  "district": "Prayagraj",
+  "markets": [
+    {
+      "mandi": "Jasra APMC",
+      "district": "Prayagraj",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Dara",
+      "min_price_inr_per_quintal": 2400.0,
+      "max_price_inr_per_quintal": 2400.0,
+      "modal_price_inr_per_quintal": 2400.0,
+      "price_date": "2026-12-28"
+    },
+    {
+      "mandi": "Jasra APMC",
+      "district": "Prayagraj",
+      "state": "Uttar Pradesh",
+      "commodity": "Wheat",
+      "variety": "Dara",
+      "min_price_inr_per_quintal": 2400.0,
+      "max_price_inr_per_quintal": 2400.0,
+      "modal_price_inr_per_quintal": 2400.0,
+      "price_date": "2026-12-16"
+    }
+  ],
+  "source": "mandi-api.onrender.com",
+  "fetched_at": "2026-12-29T15:28:11.890405+00:00",
+  "from_cache": false
+}

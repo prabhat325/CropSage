@@ -1,0 +1,37 @@
+{
+  "location": "Rohtak, Haryana",
+  "current_temp_c": 10.0,
+  "current_humidity_pct": 73,
+  "current_wind_kmh": 11.2,
+  "forecast": [
+    {
+      "date": "2026-12-29",
+      "temp_min_c": 7.2,
+      "temp_max_c": 15.7,
+      "rain_mm": 0,
+      "rain_probability_pct": 0,
+      "wind_max_kmh": 14.7,
+      "spraying_advice": "Suitable for spraying (prefer early morning or late afternoon)."
+    },
+    {
+      "date": "2026-12-30",
+      "temp_min_c": 5.1,
+      "temp_max_c": 15.9,
+      "rain_mm": 0,
+      "rain_probability_pct": 0,
+      "wind_max_kmh": 14.3,
+      "spraying_advice": "Suitable for spraying (prefer early morning or late afternoon)."
+    },
+    {
+      "date": "2026-12-31",
+      "temp_min_c": 6.2,
+      "temp_max_c": 16.0,
+      "rain_mm": 0,
+      "rain_probability_pct": 0,
+      "wind_max_kmh": 11.5,
+      "spraying_advice": "Suitable for spraying (prefer early morning or late afternoon)."
+    }
+  ],
+  "fetched_at": "2026-12-29T14:15:59.085663+00:00",
+  "from_cache": false
+}

@@ -65,10 +65,11 @@ class FarmerProfileResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 # Chat request
+# Chat request
 class ChatRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     language: str = Field(default="hi", max_length=10)
-
+    detection_id: int | None = Field(default=None, gt=0)
 
 # Chat response
 class ChatResponse(BaseModel):

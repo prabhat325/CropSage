@@ -2,9 +2,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
+from agents.graph import run_cropsage
 
 from backend.database.db import get_db
-from backend.database.models import Conversation, User
+from backend.database.models import Conversation, User, Detection
 from backend.schemas import (
     ChatRequest,
     ChatResponse,
@@ -37,10 +38,70 @@ def submit_question(
             detail="Question cannot be empty."
         )
 
+    # Run the agent after validating the question.
+        # Retrieve the uploaded image if a detection ID was provided.
+    image_path = None
+    crop = None
+
+    if request.detection_id is not None:
+        detection = (
+            db.query(Detection)
+            .filter(
+                Detection.id == request.detection_id,
+                Detection.user_id == current_user.id
+            )
+            .first()
+        )
+
+        if detection is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Detection not found."
+            )
+
+        if not detection.image_path:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No image is available for this detection."
+            )
+
+        image_path = detection.image_path
+        crop = detection.crop_name
+
+    # Run the agent with the question and optional image.
+    try:
+        result = run_cropsage(
+            user_query=question,
+            image_path=image_path,
+            crop=crop
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The advisory service is temporarily unavailable."
+        )
+
+    answer = (result.get("final_response") or "").strip()
+
+    if not answer:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The advisory service returned an empty response."
+        )
+
+    tool_results = result.get("tool_results") or {}
+    failed_tools = [
+        name
+        for name, tool_result in tool_results.items()
+        if isinstance(tool_result, dict)
+        and tool_result.get("ok") is False
+    ]
+
+    # Save both the question and the generated answer.
     conversation = Conversation(
         user_id=current_user.id,
         question=question,
-        answer=None,
+        answer=answer,
         language=request.language
     )
 
@@ -53,18 +114,19 @@ def submit_question(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Could not save your question."
+            detail="Could not save your conversation."
         )
 
     return {
         "id": conversation.id,
         "question": conversation.question,
-        "answer": None,
+        "answer": conversation.answer,
         "language": conversation.language,
-        "status": "pending_integration",
+        "status": "partial" if failed_tools else "completed",
         "message": (
-            "Your question has been saved. "
-            "The AI advisory service is not connected yet."
+            "Some advisory tools were unavailable."
+            if failed_tools
+            else "Your response has been generated."
         )
     }
 

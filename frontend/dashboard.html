@@ -15,7 +15,19 @@
     <header class="topbar">
       <span class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="#2d4a1f" d="M16 26C9 25 6 19 7 11c6 0 9 4 9 11z"/><path fill="#8cc63f" d="M16 26c7-1 10-7 9-15-6 0-9 4-9 11z"/></svg></span>CropSage</span>
       <a class="nav-link" href="index.html" id="nav-chat"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.2A8 8 0 1 1 21 12z"/></svg><span id="nav-chat-label">Chat</span></a>
-      <a class="nav-link" href="dashboard.html" id="nav-dash" aria-current="page"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span id="nav-dash-label">Dashboard</span></a>
+      <a class="nav-link" href="dashboard.html" id="nav-dash" aria-current="page">
+  <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="3" y="3" width="7" height="9" rx="1.5"/>
+    <rect x="14" y="3" width="7" height="5" rx="1.5"/>
+    <rect x="14" y="12" width="7" height="9" rx="1.5"/>
+    <rect x="3" y="16" width="7" height="5" rx="1.5"/>
+  </svg>
+  <span id="nav-dash-label">Dashboard</span>
+</a>
+
+<a class="nav-link" href="#profile-card" id="nav-profile">
+  <span id="nav-profile-label">Profile</span>
+</a>
       <div class="lang" role="group" aria-label="Language">
         <button type="button" data-lang="en" aria-pressed="true">English</button>
         <button type="button" data-lang="hi" aria-pressed="false">हिन्दी</button>
@@ -33,6 +45,35 @@
         <section class="card" id="weather-card"><p class="empty-note">Loading...</p></section>
         <section class="card" id="mandi-card"><p class="empty-note">Loading...</p></section>
         <section class="card" id="detections-card"><p class="empty-note">Loading...</p></section>
+        <section class="card" id="profile-card">
+  <h2>Farmer Profile</h2>
+  <p>Save your farming details to personalize CropSage.</p>
+
+  <form id="profile-form">
+    <label for="profile-phone">Phone Number</label>
+    <input id="profile-phone" name="phone_number" type="tel">
+
+    <label for="profile-state">State</label>
+    <input id="profile-state" name="state" type="text">
+
+    <label for="profile-district">District</label>
+    <input id="profile-district" name="district" type="text">
+
+    <label for="profile-village">Village</label>
+    <input id="profile-village" name="village" type="text">
+
+    <label for="profile-language">Preferred Language</label>
+    <input id="profile-language" name="preferred_language"
+           type="text" placeholder="Example: en or hi">
+
+    <label for="profile-farm-size">Farm Size</label>
+    <input id="profile-farm-size" name="farm_size" type="text"
+           placeholder="Example: 2 acres">
+
+    <button type="submit" id="profile-save">Save Profile</button>
+    <p id="profile-status" role="status"></p>
+  </form>
+</section>
       </div>
     </main>
   </div>
